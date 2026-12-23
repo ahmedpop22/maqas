@@ -125,10 +125,30 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
   </div>
+  <div class="acct-line" id="acct-line"></div>
   <div class="plan-note" id="plan-note"></div>
   <div class="proj-list" id="proj-list"></div>
   <button class="btn btn-primary btn-block" id="btn-new-project">+ مشروع جديد</button>
   <p class="plan-price" id="plan-price"></p>
+</div>
+
+<!-- تسجيل الدخول -->
+<div class="sheet-backdrop" id="login-backdrop" hidden></div>
+<div class="sheet" id="login-sheet" hidden>
+  <div class="sheet-handle"></div>
+  <div class="sheet-head">
+    <h3>حسابك على ahmod</h3>
+    <button class="icon-btn" id="btn-close-login" aria-label="قفل">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <p class="bp-hint">سجّل عشان مشاريعك تتحفظ على النت وتفتحها من أي موبايل، والحد المجاني بيتقاس على حسابك.</p>
+  <input id="auth-email" class="text-input" type="email" inputmode="email" placeholder="الإيميل" autocomplete="email" dir="ltr">
+  <input id="auth-pass" class="text-input" type="password" placeholder="الباسورد (6 حروف على الأقل)" autocomplete="current-password" dir="ltr">
+  <p class="dialog-error" id="auth-error" hidden></p>
+  <button class="btn btn-primary btn-block" id="btn-login">تسجيل الدخول</button>
+  <button class="btn btn-outline btn-block" id="btn-signup">حساب جديد</button>
+  <button class="btn btn-ghost btn-block" id="btn-skip-login">كمّل من غير حساب (بيتحفظ على الجهاز)</button>
 </div>
 
 <!-- حد المشاريع -->
@@ -227,6 +247,8 @@
 
 <div class="toast" id="toast" hidden></div>
 
+<script src="config.js"></script>
+<script src="cloud.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

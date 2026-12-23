@@ -275,6 +275,7 @@
     if (state.project) p.name = state.project;
     p.savedAt = Date.now();
     writeProj(s);
+    cloudPush();
   }
   function bootProjects() {
     var s = projStore(), m = metaStore();
@@ -369,6 +370,29 @@
       row.appendChild(del);
       box.appendChild(row);
     });
+    var acc = $('acct-line');
+    if (acc) {
+      acc.innerHTML = '';
+      if (acct.on) {
+        var t1 = document.createElement('span');
+        t1.className = 'acct-on';
+        t1.textContent = 'حسابك: ' + acct.email;
+        var lo = document.createElement('button');
+        lo.type = 'button';
+        lo.className = 'chip';
+        lo.textContent = 'خروج';
+        lo.addEventListener('click', doSignOut);
+        acc.appendChild(t1);
+        acc.appendChild(lo);
+      } else if (cloudReady()) {
+        var li = document.createElement('button');
+        li.type = 'button';
+        li.className = 'chip';
+        li.textContent = 'سجّل دخول عشان مشاريعك تتحفظ على النت';
+        li.addEventListener('click', function () { closeProjects(); openLogin(); });
+        acc.appendChild(li);
+      }
+    }
     var price = $('plan-price');
     price.textContent = isPro()
       ? 'الاشتراك شغال على الجهاز ده.'
@@ -377,10 +401,17 @@
 
   function newProject() {
     var m = metaStore();
-    if (m.plan !== 'pro' && m.used >= FREE_LIMIT) { closeProjects(); showLimit(); return; }
+    var usedNow = acctUsed();
+    if (!acctPro() && usedNow >= FREE_LIMIT) { closeProjects(); showLimit(); return; }
     syncProject();
-    m.used = m.used + 1;
-    writeMeta(m);
+    if (acct.on && window.Cloud) {
+      acct.used = usedNow + 1;
+      try { window.Cloud.bumpUsed().then(function (u) { if (u) acct.used = u; }).catch(function () {}); } catch (e) {}
+    } else {
+      m.used = m.used + 1;
+      writeMeta(m);
+    }
+    m.used = usedNow + 1;
     var s = projStore();
     var p = { id: uid('p'), name: 'مشروع ' + m.used, board: blankBoard(), created: Date.now(), savedAt: Date.now() };
     s.list.push(p);
@@ -424,6 +455,7 @@
     var wasActive = (s.activeId === id);
     var nm = s.list[idx].name || 'المشروع';
     s.list.splice(idx, 1);
+    cloudDelete(id);
     if (wasActive) {
       s.activeId = s.list.length ? s.list[0].id : null;
       writeProj(s);
@@ -463,25 +495,90 @@
   }
   function bpNote(text, cls) {
     var p = document.createElement('p');
-    if (cls) p.className = cls;
+    p.className = 'bp-res' + (cls ? ' ' + cls : '');
     p.textContent = text;
     $('bp-notes').appendChild(p);
   }
+  function bpPrep() {
+    bp.rooms = [];
+    bp.cells = null;
+    bp.bbox = null;
+    bp.img = null;
+    $('bp-preview').hidden = true;
+    $('bp-notes').innerHTML = '';
+    $('bp-run').disabled = true;
+  }
+  var PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  var PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  function loadScriptOnce(url, cb) {
+    if (window.pdfjsLib) { cb(null); return; }
+    var sc = document.createElement('script');
+    sc.src = url;
+    sc.onload = function () { cb(null); };
+    sc.onerror = function () { cb(new Error('load')); };
+    document.head.appendChild(sc);
+  }
+  function bpLoadPdf(file) {
+    bpPrep();
+    bpNote('بقرأ الـPDF…');
+    loadScriptOnce(PDFJS_URL, function (err) {
+      if (err || !window.pdfjsLib) {
+        bpNote('مقدرتش أحمّل قارئ الـPDF (يمكن مفيش إنترنت). خد سكرين شوت للمخطط وارفعه كصورة.', 'bad');
+        return;
+      }
+      try {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+      } catch (e0) {}
+      var fr = new FileReader();
+      fr.onload = function () {
+        var task = window.pdfjsLib.getDocument({ data: new Uint8Array(fr.result) });
+        task.promise.then(function (pdf) {
+          $('bp-notes').innerHTML = '';
+          if (pdf.numPages > 1) bpNote('الملف فيه ' + pdf.numPages + ' صفحات — بقرأ الصفحة الأولى. لو المخطط في صفحة تانية، صدّرها لوحدها وارفعها.');
+          return pdf.getPage(1).then(function (page) {
+            var vp = page.getViewport({ scale: 2.2 });
+            var cv = document.createElement('canvas');
+            cv.width = Math.round(vp.width);
+            cv.height = Math.round(vp.height);
+            var g2 = cv.getContext('2d');
+            g2.fillStyle = '#fff';
+            g2.fillRect(0, 0, cv.width, cv.height);
+            return page.render({ canvasContext: g2, viewport: vp }).promise.then(function () { return cv; });
+          });
+        }).then(function (cv) {
+          bpAnalyze(cv);
+        }).catch(function (e2) {
+          bpNote('مقدرتش أفتح الـPDF ده. جرّبه مصدّر كصورة أو سكرين شوت.', 'bad');
+        });
+      };
+      fr.readAsArrayBuffer(file);
+    });
+  }
   function bpLoadFile(file) {
     if (!file) return;
+    var isPdf = /pdf/i.test(file.type || '') || /\.pdf$/i.test(file.name || '');
+    if (isPdf) { bpLoadPdf(file); return; }
     if (!/^image\//.test(file.type)) {
-      bpReset();
-      bpNote('الملف ده مش صورة. حاليًا بقرأ الصور (PNG/JPG) — خد سكرين شوت لصفحة الـPDF وارفعها كصورة.', 'bad');
+      bpPrep();
+      bpNote('الملف ده مش صورة ولا PDF. ارفع صورة (PNG/JPG) أو ملف PDF.', 'bad');
       return;
     }
+    bpPrep();
     var fr = new FileReader();
     fr.onload = function () {
       var img = new Image();
       img.onload = function () { bpAnalyze(img); };
-      img.onerror = function () { bpReset(); bpNote('مقدرتش أفتح الصورة.', 'bad'); };
+      img.onerror = function () { bpNote('مقدرتش أفتح الصورة.', 'bad'); };
       img.src = fr.result;
     };
     fr.readAsDataURL(file);
+  }
+  function wallsFrom(scores, offset) {
+    var mx = 0, q;
+    for (q = 0; q < scores.length; q++) if (scores[q] > mx) mx = scores[q];
+    if (mx < .28) return [];
+    var thr = Math.max(.3, Math.min(.45, mx * .6));
+    return pickWalls(scores, offset, thr, 3);
   }
   function pickWalls(scores, offset, thr, minRun) {
     var out = [], run = null;
@@ -499,8 +596,9 @@
     return out;
   }
   function bpAnalyze(img) {
-    bpReset();
-    var maxSide = 900;
+    var olds = $('bp-notes').querySelectorAll('.bp-res');
+    for (var oi = 0; oi < olds.length; oi++) olds[oi].remove();
+    var maxSide = 1400;
     var k = Math.min(1, maxSide / Math.max(img.width, img.height));
     var W = Math.max(20, Math.round(img.width * k)), H = Math.max(20, Math.round(img.height * k));
     var cv = document.createElement('canvas');
@@ -515,7 +613,7 @@
       for (var x = 0; x < W; x++) {
         var i = (y * W + x) * 4;
         var lum = data[i] * .299 + data[i + 1] * .587 + data[i + 2] * .114;
-        if (lum < 130) {
+        if (lum < 150) {
           dark[y * W + x] = 1; count++;
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
@@ -524,24 +622,110 @@
         }
       }
     }
+    // تخنين بسيط للخطوط الرفيعة (مهم لمخططات الـPDF)
+    var dk2 = new Uint8Array(W * H);
+    for (var dy2 = 0; dy2 < H; dy2++) {
+      for (var dx2 = 0; dx2 < W; dx2++) {
+        var ii = dy2 * W + dx2;
+        if (dark[ii]) { dk2[ii] = 1; continue; }
+        if ((dx2 > 0 && dark[ii - 1]) || (dx2 < W - 1 && dark[ii + 1]) ||
+            (dy2 > 0 && dark[ii - W]) || (dy2 < H - 1 && dark[ii + W])) dk2[ii] = 1;
+      }
+    }
+    dark = dk2;
     if (count < W * H * .004 || maxX - minX < 40 || maxY - minY < 40) {
       bpNote('مش لاقي رسم واضح في الصورة. جرّب صورة أوضح، أو مخطط أبيض وأسود من غير خلفية.', 'bad');
       return;
     }
+    // أكبر تجمع متصل من الخطوط الغامقة = رسم المخطط (بيشيل العناوين والهوامش)
+    var seen = new Uint8Array(W * H);
+    var bestBox = null, bestSize = 0;
+    var stack = [];
+    for (var sy = minY; sy <= maxY; sy++) {
+      for (var sx = minX; sx <= maxX; sx++) {
+        var sidx = sy * W + sx;
+        if (!dark[sidx] || seen[sidx]) continue;
+        seen[sidx] = 1;
+        stack.length = 0;
+        stack.push(sidx);
+        var size = 0, bx1 = sx, by1 = sy, bx2 = sx, by2 = sy;
+        while (stack.length) {
+          var cur = stack.pop();
+          var cx = cur % W, cy = (cur - cx) / W;
+          size++;
+          if (cx < bx1) bx1 = cx;
+          if (cx > bx2) bx2 = cx;
+          if (cy < by1) by1 = cy;
+          if (cy > by2) by2 = cy;
+          for (var dy = -1; dy <= 1; dy++) {
+            for (var dx = -1; dx <= 1; dx++) {
+              if (!dx && !dy) continue;
+              var nx = cx + dx, ny = cy + dy;
+              if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+              var ni = ny * W + nx;
+              if (dark[ni] && !seen[ni]) { seen[ni] = 1; stack.push(ni); }
+            }
+          }
+        }
+        var boxArea = (bx2 - bx1 + 1) * (by2 - by1 + 1);
+        if (size >= 200 && boxArea > bestSize) {
+          bestSize = boxArea;
+          bestBox = { x1: bx1, y1: by1, x2: bx2, y2: by2 };
+        }
+      }
+    }
+    if (bestBox && (bestBox.x2 - bestBox.x1) > 60 && (bestBox.y2 - bestBox.y1) > 60) {
+      minX = bestBox.x1; minY = bestBox.y1; maxX = bestBox.x2; maxY = bestBox.y2;
+    }
     var bw = maxX - minX + 1, bh = maxY - minY + 1;
-    var vS = [], hS = [], x2, y2, c;
+    var vS = [], hS = [], x2, y2, c, run, best, gap;
+    // المقياس: أطول خط متصل في العمود/الصف (مش مجموع البكسلات) — عشان العفش مايتحسبش حيطة
     for (x2 = minX; x2 <= maxX; x2++) {
-      c = 0;
-      for (y2 = minY; y2 <= maxY; y2++) c += dark[y2 * W + x2];
-      vS.push(c / bh);
+      run = 0; best = 0; gap = 0;
+      for (y2 = minY; y2 <= maxY; y2++) {
+        if (dark[y2 * W + x2]) { run++; gap = 0; if (run > best) best = run; }
+        else { gap++; if (gap > 3) run = 0; }
+      }
+      vS.push(best / bh);
     }
     for (y2 = minY; y2 <= maxY; y2++) {
-      c = 0;
-      for (x2 = minX; x2 <= maxX; x2++) c += dark[y2 * W + x2];
-      hS.push(c / bw);
+      run = 0; best = 0; gap = 0;
+      for (x2 = minX; x2 <= maxX; x2++) {
+        if (dark[y2 * W + x2]) { run++; gap = 0; if (run > best) best = run; }
+        else { gap++; if (gap > 3) run = 0; }
+      }
+      hS.push(best / bw);
     }
-    var vWalls = pickWalls(vS, minX, .58, 2);
-    var hWalls = pickWalls(hS, minY, .58, 2);
+    var vWalls = wallsFrom(vS, minX);
+    var hWalls = wallsFrom(hS, minY);
+    // تصحيح الحدود: المخطط نفسه هو أطول الحيطان — العناوين والهوامش بتتشال
+    if (vWalls.length >= 2 && hWalls.length >= 2) {
+      var nx1 = vWalls[0], nx2 = vWalls[vWalls.length - 1];
+      var ny1 = hWalls[0], ny2 = hWalls[hWalls.length - 1];
+      var nbw = nx2 - nx1, nbh = ny2 - ny1;
+      if (nbw > 60 && nbh > 60 && nbw * nbh > .2 * bw * bh) {
+        minX = nx1; maxX = nx2; minY = ny1; maxY = ny2; bw = nbw; bh = nbh;
+        vS = []; hS = [];
+        for (x2 = minX; x2 <= maxX; x2++) {
+          run = 0; best = 0; gap = 0;
+          for (y2 = minY; y2 <= maxY; y2++) {
+            if (dark[y2 * W + x2]) { run++; gap = 0; if (run > best) best = run; }
+            else { gap++; if (gap > 3) run = 0; }
+          }
+          vS.push(best / bh);
+        }
+        for (y2 = minY; y2 <= maxY; y2++) {
+          run = 0; best = 0; gap = 0;
+          for (x2 = minX; x2 <= maxX; x2++) {
+            if (dark[y2 * W + x2]) { run++; gap = 0; if (run > best) best = run; }
+            else { gap++; if (gap > 3) run = 0; }
+          }
+          hS.push(best / bw);
+        }
+        vWalls = wallsFrom(vS, minX);
+        hWalls = wallsFrom(hS, minY);
+      }
+    }
     var xs = [minX].concat(vWalls).concat([maxX]);
     var ys = [minY].concat(hWalls).concat([maxY]);
     xs = xs.filter(function (v, i, a) { return i === 0 || v - a[i - 1] > 12; });
@@ -570,13 +754,13 @@
         var xx = c1.x + c1.w;
         for (i2 = Math.max(c1.y, c2.y); i2 < Math.min(c1.y + c1.h, c2.y + c2.h); i2++) {
           n++;
-          d += (dark[i2 * W + xx] || dark[i2 * W + xx + 1] || 0);
+          d += (dark[i2 * W + xx] || dark[i2 * W + xx + 1] || dark[i2 * W + xx - 1] || dark[i2 * W + xx + 2] || dark[i2 * W + xx - 2] || 0);
         }
       } else {
         var yy = c1.y + c1.h;
         for (i2 = Math.max(c1.x, c2.x); i2 < Math.min(c1.x + c1.w, c2.x + c2.w); i2++) {
           n++;
-          d += (dark[yy * W + i2] || dark[(yy + 1) * W + i2] || 0);
+          d += (dark[yy * W + i2] || dark[(yy + 1) * W + i2] || dark[(yy - 1) * W + i2] || dark[(yy + 2) * W + i2] || dark[(yy - 2) * W + i2] || 0);
         }
       }
       return n ? d / n : 1;
@@ -616,7 +800,10 @@
     bpDrawPreview(vWalls, hWalls);
     bpBuildRooms();
     if (!cells.length) {
-      bpNote('لقيت الحيطة الخارجية بس ومقدرتش أفصل الأوض — يمكن الحيطان الداخلية رفيعة أو الصورة مش واضحة.', 'bad');
+      bpNote('مقدرتش ألاقي حيطان واضحة في الصورة. جرّب صورة أوضح أو سكرين شوت للمخطط.', 'bad');
+    } else if (cells.length === 1) {
+      bpNote('لقيت مساحة واحدة بس ومقدرتش أفصل الأوض — يمكن الحيطة الداخلية رفيعة جدًا أو الرسم مقطوع.', 'bad');
+      bpNote('التحويل هيعمل أوضة واحدة كبيرة. الأحسن: صورة أوضح، أو ارفع صفحة المخطط لوحدها من غير عنوان ولا هوامش.', 'bad');
     } else {
       bpNote('لقيت ' + cells.length + ' أوضة و' + (vWalls.length + hWalls.length) + ' حيطة داخلية في الرسم.', 'good');
     }
@@ -677,10 +864,17 @@
   function bpCreate() {
     if (!bp.rooms.length) return;
     var m = metaStore();
-    if (m.plan !== 'pro' && m.used >= FREE_LIMIT) { closeBp(); showLimit(); return; }
+    var usedNow2 = acctUsed();
+    if (!acctPro() && usedNow2 >= FREE_LIMIT) { closeBp(); showLimit(); return; }
     syncProject();
-    m.used = m.used + 1;
-    writeMeta(m);
+    if (acct.on && window.Cloud) {
+      acct.used = usedNow2 + 1;
+      try { window.Cloud.bumpUsed().then(function (u) { if (u) acct.used = u; }).catch(function () {}); } catch (e) {}
+    } else {
+      m.used = m.used + 1;
+      writeMeta(m);
+    }
+    m.used = usedNow2 + 1;
     var s = projStore();
     var p = {
       id: uid('p'), name: 'مخطط مرفوع ' + m.used,
@@ -701,6 +895,122 @@
     drawPlan();
     saveNow();
     toast('المخطط اتحول: ' + bp.rooms.length + ' أوضة');
+  }
+
+  /* ---------------- الحساب على النت ---------------- */
+  var acct = { on: false, email: '', used: 0 };
+
+  function cloudReady() { return !!(window.Cloud && window.Cloud.enabled && window.Cloud.enabled()); }
+  function acctUsed() { return acct.on ? acct.used : metaStore().used; }
+  function acctPro() { return acct.on ? (acct.plan === 'pro') : (metaStore().plan === 'pro'); }
+
+  function openLogin() {
+    if (!cloudReady()) { toast('الحساب مش متفعل على النسخة دي'); return; }
+    $('auth-error').hidden = true;
+    $('login-backdrop').hidden = false;
+    $('login-sheet').hidden = false;
+  }
+  function closeLogin() {
+    $('login-backdrop').hidden = true;
+    $('login-sheet').hidden = true;
+  }
+  function authErr(msg) {
+    var e = $('auth-error');
+    e.textContent = msg;
+    e.hidden = false;
+  }
+  function doAuth(mode) {
+    var email = ($('auth-email').value || '').trim();
+    var pass = $('auth-pass').value || '';
+    if (!email || email.indexOf('@') < 1) { authErr('اكتب إيميل صح'); return; }
+    if (pass.length < 6) { authErr('الباسورد لازم 6 حروف على الأقل'); return; }
+    $('auth-error').hidden = true;
+    var fn = (mode === 'up') ? window.Cloud.signUp : window.Cloud.signIn;
+    fn(email, pass).then(function (u) {
+      if (!u) { authErr('مش عارف أدخّلك. لو الحساب جديد، فعّل الإيميل الأول وبعدين سجّل دخول.'); return; }
+      acct.on = true;
+      acct.email = u.email || email;
+      return window.Cloud.ensureProfile().then(function (pr) {
+        acct.used = (pr && typeof pr.used === 'number') ? pr.used : 0;
+        acct.plan = (pr && pr.plan) || 'free';
+        return cloudPull();
+      }).then(function () {
+        closeLogin();
+        renderProjects();
+        toast('أهلاً ' + acct.email);
+      });
+    }).catch(function (e) {
+      authErr(authMsg(e));
+    });
+  }
+  function authMsg(e) {
+    var m = (e && (e.message || e.error_description || e.msg)) || '';
+    if (/Invalid login/i.test(m)) return 'الإيميل أو الباسورد غلط';
+    if (/already registered/i.test(m)) return 'الإيميل ده متسجل قبل كده — سجّل دخول';
+    if (/Email not confirmed/i.test(m)) return 'لازم تفعّل الإيميل من الرسالة الأول';
+    if (/Failed to fetch|NetworkError/i.test(m)) return 'مفيش اتصال بالسيرفر';
+    return m || 'حصلت مشكلة، جرّب تاني';
+  }
+  /* تحميل مشاريع الحساب لمكانها المحلي */
+  function cloudPull() {
+    return window.Cloud.listProjects().then(function (rows) {
+      var s = projStore();
+      if (!rows.length) {
+        // أول مرة: ارفع المشروع اللي على الجهاز
+        var cur = activeProject() || (s.list[0] || null);
+        if (cur) window.Cloud.saveProject(cur);
+        return;
+      }
+      s.list = rows.map(function (r) {
+        return { id: r.id, name: r.name || 'مشروع', board: r.board, savedAt: Date.parse(r.updated_at) || Date.now() };
+      });
+      if (!s.list.some(function (p) { return p.id === s.activeId; })) s.activeId = s.list[0].id;
+      writeProj(s);
+      var act = null;
+      s.list.forEach(function (p) { if (p.id === s.activeId) act = p; });
+      if (act && act.board) applyBoard(act.board);
+      $('project-name').value = state.project || '';
+      renderFloors();
+      drawPlan();
+    }).catch(function () {});
+  }
+  var cloudTimer = null;
+  function cloudPush() {
+    if (!acct.on || !window.Cloud) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(function () {
+      var p = activeProject();
+      if (p) { try { window.Cloud.saveProject(p); } catch (e) {} }
+    }, 900);
+  }
+  function cloudDelete(id) {
+    if (!acct.on || !window.Cloud) return;
+    try { window.Cloud.deleteProject(id); } catch (e) {}
+  }
+  function doSignOut() {
+    if (!window.Cloud) return;
+    window.Cloud.signOut().then(function () {
+      acct.on = false;
+      acct.email = '';
+      acct.used = 0;
+      renderProjects();
+      toast('خرجت من الحساب — الشغل بقى على الجهاز');
+    }).catch(function () {});
+  }
+  function bootCloud() {
+    if (!cloudReady()) return;
+    window.Cloud.init().then(function (ok) {
+      if (!ok) return;
+      var u = window.Cloud.user();
+      if (!u) { setTimeout(function () { openLogin(); }, 600); return; }
+      acct.on = true;
+      acct.email = u.email || '';
+      window.Cloud.ensureProfile().then(function (pr) {
+        acct.used = (pr && typeof pr.used === 'number') ? pr.used : 0;
+        acct.plan = (pr && pr.plan) || 'free';
+        return cloudPull();
+      }).then(function () { renderProjects(); }).catch(function () {});
+    }).catch(function () {});
   }
   function showLimit() {    $('limit-backdrop').hidden = false;
     $('limit-dialog').hidden = false;
@@ -3060,6 +3370,11 @@
   $('btn-close-projects').addEventListener('click', closeProjects);
   $('projects-backdrop').addEventListener('click', closeProjects);
   $('btn-new-project').addEventListener('click', newProject);
+  $('btn-login').addEventListener('click', function () { doAuth('in'); });
+  $('btn-signup').addEventListener('click', function () { doAuth('up'); });
+  $('btn-skip-login').addEventListener('click', closeLogin);
+  $('btn-close-login').addEventListener('click', closeLogin);
+  $('login-backdrop').addEventListener('click', closeLogin);
   $('btn-open-bp').addEventListener('click', openBp);
   $('btn-close-bp').addEventListener('click', closeBp);
   $('bp-backdrop').addEventListener('click', closeBp);
@@ -3153,6 +3468,7 @@
 
   /* ---------------- البداية ---------------- */
   bootProjects();
+  bootCloud();
   $('project-name').value = state.project || '';
   renderFloors();
   resizeCanvas();
