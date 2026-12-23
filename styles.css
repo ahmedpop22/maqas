@@ -261,3 +261,35 @@ body.has-sel .mode-hint{display:none}
 }
 .brief-read b { color: #1f5a17; }
 .brief-read .brief-assume { display: block; margin-top: 4px; color: #8a6a12; }
+
+/* ---------- قايمة المزيد + التواصل ---------- */
+.menu-row{
+  width:100%;display:flex;align-items:center;gap:10px;padding:14px 12px;margin:2px 0 10px;
+  background:#f7f5f0;border:1px solid var(--line);border-radius:14px;text-align:right;
+  font-size:15.5px;font-weight:600;color:var(--ink);
+}
+.menu-row:active{transform:scale(.995);background:#f1eee7}
+.menu-row svg{width:20px;height:20px;fill:none;stroke:var(--accent);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.menu-row span:first-of-type{flex:1}
+.menu-arrow{color:#b6b3a9;font-size:20px;line-height:1}
+.contact-num{
+  font-size:26px;font-weight:700;letter-spacing:1px;text-align:center;color:var(--accent-strong);
+  background:var(--accent-soft);border:1px solid #cbe0d4;border-radius:14px;
+  padding:14px 10px;margin:4px 0 12px;user-select:all;-webkit-user-select:all;
+}
+#btn-wa{margin-bottom:8px}
+
+/* ---------- بلوك الدفع ---------- */
+.dialog{max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain}
+.pay-block{background:#f7f5f0;border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 10px}
+.pay-price{font-size:14px;color:var(--ink-soft);margin-bottom:10px;text-align:center}
+.pay-price b{font-size:19px;color:var(--accent)}
+.pay-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #ece9e1}
+.pay-row:first-of-type{border-top:0}
+.pay-label{font-size:13px;color:var(--ink-soft);flex:0 0 auto}
+.pay-num{font-size:16.5px;font-weight:700;color:var(--accent-strong);letter-spacing:.6px;flex:1;text-align:left;user-select:all;-webkit-user-select:all}
+.pay-copy{flex:0 0 auto;padding:5px 12px;font-size:12.5px}
+.pay-insta{font-size:13.5px;font-weight:600;color:#8a8f84;flex:1;text-align:left}
+.pay-insta.ready{color:var(--accent-strong);user-select:all;-webkit-user-select:all;font-size:14.5px}
+.pay-note{font-size:12.5px;color:var(--ink-soft);line-height:1.7;margin:10px 0 8px;text-align:center}
+#btn-pay-wa{margin-bottom:2px}

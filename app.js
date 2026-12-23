@@ -1053,7 +1053,81 @@
       codeErr('مفيش اتصال بالسيرفر — جرّب تاني');
     });
   }
+  /* ---------------- قايمة المزيد + التواصل ---------------- */
+  var CONTACT_PHONE = '01014521807';
+  var CONTACT_WA = '201014521807';
+  var PAY_NUMBER = '';   // ← حط رقم الدفع هنا لما يبقى موجود (فودافون كاش أو إنستاباي) وهيظهر لوحده في شاشة الاشتراك
+  var PAY_MSG = 'أنا بستخدم ahmod وعايز أشترك — استفسار عن الاشتراك';
+
+  function openMore() { $('more-backdrop').hidden = false; $('more-sheet').hidden = false; }
+  function closeMore() { $('more-backdrop').hidden = true; $('more-sheet').hidden = true; }
+  function openContact() {
+    var wa = $('btn-wa');
+    if (wa) wa.href = 'https://wa.me/' + CONTACT_WA + '?text=' + encodeURIComponent('أنا بستخدم ahmod وعندي استفسار/اقتراح:');
+    $('contact-backdrop').hidden = false;
+    $('contact-sheet').hidden = false;
+  }
+  function closeContact() { $('contact-backdrop').hidden = true; $('contact-sheet').hidden = true; }
+  function copyText(val, msg) {
+    var done = function () { toast(msg || ('اتنسخ: ' + val)); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).then(done).catch(function () { fallback(); });
+        return;
+      }
+    } catch (e) {}
+    fallback();
+    function fallback() {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = val;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.top = '-1000px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        done();
+      } catch (e2) { toast('مقدرتش أنسخ — اكتبه بإيدك: ' + val); }
+    }
+  }
+
+  function prepPayBlock() {
+    var row = $('pay-num-row'), num = $('pay-number');
+    if (row && num) {
+      if (PAY_NUMBER) { num.textContent = PAY_NUMBER; row.hidden = false; }
+      else { row.hidden = true; }
+    }
+    var wa = $('btn-pay-wa');
+    if (wa) wa.href = 'https://wa.me/' + CONTACT_WA + '?text=' + encodeURIComponent(PAY_MSG);
+  }
+
+  function copyPhone() {
+    var done = function () { toast('اتنسخ الرقم: ' + CONTACT_PHONE); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(CONTACT_PHONE).then(done).catch(function () { legacyCopy(); });
+        return;
+      }
+    } catch (e) {}
+    legacyCopy();
+    function legacyCopy() {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = CONTACT_PHONE;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.top = '-1000px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        done();
+      } catch (e2) { toast('مقدرتش أنسخ — اكتب الرقم بإيدك: ' + CONTACT_PHONE); }
+    }
+  }
+
   function showPay() {
+    prepPayBlock();
     var pc = $('btn-pay-code'), pl = $('btn-pay-login');
     if (pc) pc.hidden = !cloudReady() || !acct.on;
     if (pl) pl.hidden = !cloudReady() || acct.on;
@@ -3820,6 +3894,14 @@
   $('bp-file').addEventListener('change', function () { bpLoadFile(this.files && this.files[0]); });
   $('bp-width').addEventListener('input', function () { if (bp.cells) bpBuildRooms(); });
   $('bp-run').addEventListener('click', bpCreate);
+  $('btn-more').addEventListener('click', openMore);
+  $('btn-close-more').addEventListener('click', closeMore);
+  $('more-backdrop').addEventListener('click', closeMore);
+  $('btn-contact').addEventListener('click', function () { closeMore(); openContact(); });
+  $('btn-close-contact').addEventListener('click', closeContact);
+  $('contact-backdrop').addEventListener('click', closeContact);
+  $('btn-copy-num').addEventListener('click', copyPhone);
+  $('btn-copy-pay').addEventListener('click', function () { if (PAY_NUMBER) copyText(PAY_NUMBER, 'اتنسخ رقم الدفع: ' + PAY_NUMBER); });
   $('btn-pay-ok').addEventListener('click', closePay);
   $('btn-pay-login').addEventListener('click', function () { closePay(); openLogin(); });
   $('btn-pay-code').addEventListener('click', function () { closePay(); openCode(); });
