@@ -333,3 +333,41 @@ body.view-mode .stage{border-radius:0;box-shadow:none;border:0}
 #view-bar .vb-actions{display:flex;gap:8px}
 #view-bar .vb-actions .btn{flex:1;text-align:center;text-decoration:none;line-height:1.2;padding:12px 10px}
 #view-bar .vb-err{color:var(--danger);font-size:13px;margin:0;text-align:center}
+
+/* ---------- زرار AI + زرار الاشتراك ---------- */
+.icon-btn.ai-btn{
+  width:auto;padding:0 8px 0 6px;gap:4px;display:flex;align-items:center;justify-content:center;
+  background:var(--accent-strong);position:relative;
+}
+.icon-btn.ai-btn svg{width:17px;height:17px;flex:0 0 auto}
+.ai-tag{
+  font-size:10px;font-weight:800;letter-spacing:.5px;color:#1f6f4a;background:#f4d06a;
+  border-radius:5px;padding:1px 4px;line-height:1.35;
+}
+.sub-btn{
+  flex:0 0 auto;height:38px;padding:0 11px;border-radius:12px;
+  background:#fff;border:1.5px solid var(--accent);color:var(--accent);
+  font-size:13px;font-weight:800;white-space:nowrap;
+}
+.sub-btn:active{transform:scale(.97)}
+.pay-benefits{
+  margin:0 0 12px;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px;
+}
+.pay-benefits li{
+  position:relative;padding-right:26px;font-size:14.5px;line-height:1.45;color:var(--ink);
+}
+.pay-benefits li::before{
+  content:'✓';position:absolute;right:0;top:0;width:19px;height:19px;border-radius:50%;
+  background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:800;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* الهيدر على الموبايل: صف للأزرار وصف لاسم المشروع عشان كل حاجة تبان */
+@media (max-width: 430px){
+  .topbar{flex-wrap:wrap;gap:6px}
+  .proj-input{order:9;flex:1 1 100%;height:36px}
+  .icon-btn{width:36px;height:36px}
+  .icon-btn.ai-btn{width:auto;padding:0 7px 0 5px}
+  .sub-btn{height:36px;padding:0 10px;font-size:12.5px}
+  .brand img{height:36px}
+}

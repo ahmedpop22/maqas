@@ -4703,6 +4703,7 @@
     toast('الأوضة اتشالت');
   });
 
+  if ($('btn-sub')) $('btn-sub').addEventListener('click', function () { showPay(); });
   if ($('btn-share')) $('btn-share').addEventListener('click', openShare);
   if ($('btn-share-close')) $('btn-share-close').addEventListener('click', function () {
     $('share-backdrop').hidden = true; $('share-dialog').hidden = true;
