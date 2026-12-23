@@ -3946,7 +3946,6 @@
     }
     closeStDialog();
     save(); drawPlan();
-    toast('اتحفظ');
   }
   function deleteSt() {
     if (!stEdit || !stEdit.id) return;
