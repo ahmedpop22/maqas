@@ -75,7 +75,7 @@
     { k: 'bookcase', n: 'رف كتب',           w: 80,  h: 30,  cat: 'study', fam: 'shelf' },
     { k: 'files',    n: 'درج ملفات',        w: 45,  h: 50,  cat: 'study', fam: 'drawers' },
     { k: 'desk_mgr', n: 'مكتب مدير',        w: 180, h: 80,  cat: 'study', fam: 'desk' },
-    { k: 'meeting',  n: 'ترابيزة اجتماعات', w: 240, h: 110, cat: 'study', fam: 'dtable', chairs: 8 },
+    { k: 'meeting',  n: 'اجتماعات', w: 240, h: 110, cat: 'study', fam: 'dtable', chairs: 8 },
     { k: 'reception',n: 'ريسيبشن',           w: 200, h: 80,  cat: 'study', fam: 'reception' },
     { k: 'lobby',    n: 'كنبة استقبال',     w: 180, h: 85,  cat: 'study', fam: 'sofa', seats: 3 },
     { k: 'partition',n: 'بارتشن فاصل',      w: 120, h: 10,  cat: 'study', fam: 'partition' },
@@ -153,7 +153,82 @@
     { k: 'whiteboard', n: 'سبورة',          w: 150, h: 12,  cat: 'study', fam: 'art', al: 'بورد' },
     { k: 'sofa_bed', n: 'كنبة سرير',        w: 200, h: 95,  cat: 'living', fam: 'sofa', seats: 3, al: 'صوفا' },
     { k: 'recliner', n: 'كرسي استرخاء',     w: 85,  h: 85,  cat: 'living', fam: 'chair', style: 'arm' },
-    { k: 'tv_long',  n: 'وحدة تلفزيون كبيرة', w: 240, h: 45, cat: 'living', fam: 'tv', al: 'تلفزيون' }
+    { k: 'tv_long',  n: 'وحدة تلفزيون كبيرة', w: 240, h: 45, cat: 'living', fam: 'tv', al: 'تلفزيون' },
+
+    /* ===== دفعة ٢: بدائل ومقاسات لكل نوع ===== */
+
+    /* سراير */
+    { k: 'bed200',   n: 'سرير ٢٠٠',      w: 200, h: 200, cat: 'bed', fam: 'bed', head: 'top', al: 'سراير كينج' },
+    { k: 'bed140',   n: 'سرير ١٤٠',     w: 140, h: 200, cat: 'bed', fam: 'bed', head: 'top', al: 'سراير' },
+    { k: 'bed120',   n: 'سرير ١٢٠',      w: 120, h: 200, cat: 'bed', fam: 'bed', head: 'top', al: 'سراير' },
+    { k: 'bed90',    n: 'سرير ٩٠',       w: 90,  h: 190, cat: 'bed', fam: 'bed', head: 'top', al: 'سراير فردي' },
+    { k: 'bed_sofa', n: 'سرير كنبة',          w: 190, h: 100, cat: 'living', fam: 'bed', head: 'top', al: 'كنبة سرير صوفا' },
+    { k: 'bed_bunk', n: 'سرير دورين',         w: 100, h: 200, cat: 'kids', fam: 'bed', head: 'top', al: 'سراير اطفال دورين' },
+
+    /* دواليب وتسريحات */
+    { k: 'ward150',  n: 'دولاب ١٥٠',          w: 150, h: 60,  cat: 'bed', fam: 'ward', doors: 2, al: 'دواليب خزانة' },
+    { k: 'ward200',  n: 'دولاب ٢٠٠',          w: 200, h: 60,  cat: 'bed', fam: 'ward', doors: 3, al: 'دواليب خزانة' },
+    { k: 'ward240',  n: 'دولاب ٢٤٠ سحاب',     w: 240, h: 62,  cat: 'bed', fam: 'ward', doors: 4, al: 'دواليب سحاب' },
+    { k: 'ward_corner', n: 'دولاب ركنة',      w: 120, h: 120, cat: 'bed', fam: 'ward', doors: 2, al: 'دواليب ركنة' },
+    { k: 'night40',  n: 'كومودينو ٤٠',        w: 40,  h: 40,  cat: 'bed', fam: 'drawers', al: 'كومودينوهات' },
+    { k: 'night60',  n: 'كومودينو ٦٠',        w: 60,  h: 45,  cat: 'bed', fam: 'drawers', al: 'كومودينوهات' },
+
+    /* كنبات */
+    { k: 'sofa1',    n: 'كنبة مقعد',          w: 90,  h: 85,  cat: 'living', fam: 'sofa', seats: 1, al: 'صوفا فوتيه' },
+    { k: 'sofa4',    n: 'كنبة ٤ مقاعد',       w: 280, h: 95,  cat: 'living', fam: 'sofa', seats: 4, al: 'صوفا' },
+    { k: 'sofa_corner', n: 'كنبة ركنة L',     w: 260, h: 200, cat: 'living', fam: 'corner', seats: 4, al: 'ركنة صوفا كورنر' },
+    { k: 'sofa_chaise', n: 'كنبة شيزلونج',    w: 240, h: 160, cat: 'living', fam: 'sofa', seats: 3, al: 'شيز صوفا' },
+
+    /* سفرة */
+    { k: 'd_tbl4',   n: 'سفرة ٤ أفراد',       w: 120, h: 80,  cat: 'dining', fam: 'dtable', chairs: 4, al: 'ترابيزة طعام مائدة' },
+    { k: 'd_tbl6',   n: 'سفرة ٦ أفراد',       w: 160, h: 90,  cat: 'dining', fam: 'dtable', chairs: 6, al: 'ترابيزة طعام مائدة' },
+    { k: 'd_tbl8',   n: 'سفرة ٨ أفراد',       w: 220, h: 100, cat: 'dining', fam: 'dtable', chairs: 8, al: 'ترابيزة طعام مائدة' },
+    { k: 'd_round4', n: 'سفرة دايرة ٤',       w: 110, h: 110, cat: 'dining', fam: 'dtable', chairs: 4, al: 'ترابيزة دايرة طعام' },
+    { k: 'd_round6', n: 'سفرة دايرة ٦',       w: 140, h: 140, cat: 'dining', fam: 'dtable', chairs: 6, al: 'ترابيزة دايرة طعام' },
+    { k: 'd_bar',    n: 'ترابيزة بار',        w: 160, h: 50,  cat: 'dining', fam: 'dtable', chairs: 4, al: 'بار مرتفعة' },
+
+    /* مكاتب */
+    { k: 'desk100',  n: 'مكتب ١٠٠',           w: 100, h: 60,  cat: 'study', fam: 'desk', al: 'مكاتب' },
+    { k: 'desk120',  n: 'مكتب ١٢٠',           w: 120, h: 60,  cat: 'study', fam: 'desk', al: 'مكاتب' },
+    { k: 'desk160',  n: 'مكتب ١٦٠',           w: 160, h: 70,  cat: 'study', fam: 'desk', al: 'مكاتب' },
+    { k: 'desk_l',   n: 'مكتب ركنة L',        w: 160, h: 140, cat: 'study', fam: 'desk', al: 'مكاتب ركنة' },
+    { k: 'desk_rec', n: 'كاونتر استقبال',     w: 220, h: 70,  cat: 'study', fam: 'reception', al: 'ريسيبشن كاونتر' },
+
+    /* وحدات تلفزيون */
+    { k: 'tv120',    n: 'تلفزيون ١٢٠',   w: 120, h: 40,  cat: 'living', fam: 'tv', al: 'تلفزيون شاشة' },
+    { k: 'tv240',    n: 'تلفزيون ٢٤٠',   w: 240, h: 45,  cat: 'living', fam: 'tv', al: 'تلفزيون شاشة' },
+
+    /* مطبخ */
+    { k: 'kc60',     n: 'مطبخ ٦٠',       w: 60,  h: 60,  cat: 'kitchen', fam: 'counter', al: 'مطابخ كاونتر' },
+    { k: 'kc120',    n: 'مطبخ ١٢٠',      w: 120, h: 60,  cat: 'kitchen', fam: 'counter', al: 'مطابخ كاونتر' },
+    { k: 'kc180',    n: 'مطبخ ١٨٠',      w: 180, h: 60,  cat: 'kitchen', fam: 'counter', al: 'مطابخ كاونتر' },
+    { k: 'kc240',    n: 'مطبخ ٢٤٠',      w: 240, h: 60,  cat: 'kitchen', fam: 'counter', al: 'مطابخ كاونتر' },
+    { k: 'k_island', n: 'جزيرة مطبخ',         w: 180, h: 90,  cat: 'kitchen', fam: 'counter', al: 'مطبخ ايسلاند' },
+    { k: 'ksink60',  n: 'حوض مطبخ ٦٠',        w: 60,  h: 60,  cat: 'kitchen', fam: 'ksink', al: 'حوض مغسلة مطبخ' },
+    { k: 'ksink90',  n: 'حوض ٩٠ دبل',    w: 90,  h: 60,  cat: 'kitchen', fam: 'ksink', al: 'حوض مغسلة مطبخ' },
+    { k: 'stove60',  n: 'بوتاجاز ٦٠',         w: 60,  h: 60,  cat: 'kitchen', fam: 'stove', al: 'فرن بوتاجاز' },
+    { k: 'stove90',  n: 'بوتاجاز ٩٠',         w: 90,  h: 60,  cat: 'kitchen', fam: 'stove', al: 'فرن بوتاجاز' },
+    { k: 'fridge60', n: 'تلاجة ٦٠',           w: 60,  h: 65,  cat: 'kitchen', fam: 'fridge', al: 'ثلاجة براد' },
+    { k: 'fridge70', n: 'تلاجة ٧٠ دبل',       w: 70,  h: 70,  cat: 'kitchen', fam: 'fridge', al: 'ثلاجة براد' },
+    { k: 'washer60', n: 'غسالة ٦٠',           w: 60,  h: 60,  cat: 'kitchen', fam: 'washer', al: 'غسالات' },
+
+    /* حمام */
+    { k: 'wc_wall',  n: 'تواليت معلق',        w: 38,  h: 55,  cat: 'bath', fam: 'wc', al: 'مرحاض قاعدة' },
+    { k: 'basin80',  n: 'حوض ٨٠ دبل',         w: 80,  h: 48,  cat: 'bath', fam: 'basin', al: 'مغسلة حوض' },
+    { k: 'shower90', n: 'دش ٩٠',              w: 90,  h: 90,  cat: 'bath', fam: 'shower', al: 'شاور دش' },
+    { k: 'shower100',n: 'دش ١٠٠',             w: 100, h: 100, cat: 'bath', fam: 'shower', al: 'شاور دش' },
+    { k: 'bathtub150',n: 'بانيو ١٥٠',         w: 150, h: 75,  cat: 'bath', fam: 'bath', al: 'حوض استحمام' },
+    { k: 'bathtub170',n: 'بانيو ١٧٠',         w: 170, h: 80,  cat: 'bath', fam: 'bath', al: 'حوض استحمام' },
+
+    /* أجهزة وديكور */
+    { k: 'ac_split', n: 'تكييف سبليت',        w: 100, h: 30,  cat: 'tech', fam: 'box', al: 'مكيف تكييف' },
+    { k: 'water_heater', n: 'سخان مياه',      w: 45,  h: 45,  cat: 'tech', fam: 'box', al: 'سخان' },
+    { k: 'plant_xl', n: 'نبات ضخم',           w: 90,  h: 90,  cat: 'decor', fam: 'plant', al: 'زرع' },
+    { k: 'desk_lamp',n: 'أباجورة مكتب',       w: 25,  h: 25,  cat: 'lighting', fam: 'lamp', al: 'لمبة' },
+    { k: 'curtain_l',n: 'ستارة طولية',        w: 15,  h: 220, cat: 'soft', fam: 'curtain', al: 'ستاير' },
+    { k: 'rug_l',    n: 'سجادة كبيرة',        w: 240, h: 170, cat: 'soft', fam: 'rug', al: 'سجاد موكيت' },
+    { k: 'out_chair',n: 'كرسي بلكونة',        w: 55,  h: 55,  cat: 'outdoor', fam: 'chair', style: 'plastic', al: 'كراسي خارجية' },
+    { k: 'out_table',n: 'ترابيزة بلكونة',     w: 70,  h: 70,  cat: 'outdoor', fam: 'rtable', al: 'طاولة خارجية' },
   ];
   var BY_KEY = {};
   LIB.forEach(function (f) { BY_KEY[f.k] = f; });
