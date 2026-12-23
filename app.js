@@ -1034,8 +1034,131 @@
     return rugs.concat(rest);
   }
 
+  /* ---------------- الأبواب والشبابيك ---------------- */
+  function overlap1D(a, aw, b, bw) {
+    return Math.min(a + aw, b + bw) - Math.max(a, b);
+  }
+  function sideLength(r, s) { return (s === 'n' || s === 's') ? r.w : r.h; }
+  function neighboursOf(r, rooms) {
+    var nb = { n: [], s: [], w: [], e: [] };
+    rooms.forEach(function (o) {
+      if (o === r) return;
+      if (Math.abs((o.y + o.h) - r.y) <= 3 && overlap1D(o.x, o.w, r.x, r.w) > 40) nb.n.push(o);
+      if (Math.abs(o.y - (r.y + r.h)) <= 3 && overlap1D(o.x, o.w, r.x, r.w) > 40) nb.s.push(o);
+      if (Math.abs((o.x + o.w) - r.x) <= 3 && overlap1D(o.y, o.h, r.y, r.h) > 40) nb.w.push(o);
+      if (Math.abs(o.x - (r.x + r.w)) <= 3 && overlap1D(o.y, o.h, r.y, r.h) > 40) nb.e.push(o);
+    });
+    return nb;
+  }
+  function sharedSpan(r, o, s) {
+    if (s === 'n' || s === 's') {
+      var a = Math.max(r.x, o.x), b = Math.min(r.x + r.w, o.x + o.w);
+      return { from: a - r.x, to: b - r.x };
+    }
+    var c = Math.max(r.y, o.y), d = Math.min(r.y + r.h, o.y + o.h);
+    return { from: c - r.y, to: d - r.y };
+  }
+  /* باب لكل أوضة + شبابيك على الحيطة الخارجية — أوتوماتيك */
+  function autoOpenings() {
+    var floors = (state.floors && state.floors.length) ? state.floors : [{ rooms: state.rooms }];
+    floors.forEach(function (fl) { autoOpeningsFloor(fl.rooms || []); });
+  }
+  function autoOpeningsFloor(rooms) {
+    if (!rooms || !rooms.length) return;
+    rooms.forEach(function (r) {
+      var nb = neighboursOf(r, rooms);
+      var sides = ['n', 's', 'w', 'e'];
+      var shared = sides.filter(function (s) { return nb[s].length > 0; });
+      var ext = sides.filter(function (s) { return nb[s].length === 0; });
+      var isHall = (r.kind === 'hall');
+      var doorSide = null, doorC = 0.5, doorW = 90;
+      if (isHall) {
+        var byLen = ext.slice().sort(function (a, b) { return sideLength(r, b) - sideLength(r, a); });
+        doorSide = byLen[0] || 's';
+      } else {
+        var hallSide = shared.filter(function (s) {
+          return nb[s].some(function (o) { return o.kind === 'hall'; });
+        })[0];
+        if (hallSide) {
+          var ho = nb[hallSide].filter(function (o) { return o.kind === 'hall'; })[0];
+          var sp = sharedSpan(r, ho, hallSide);
+          doorSide = hallSide;
+          doorC = (sp.from + sp.to) / 2;
+        } else if (shared.length) {
+          var best = shared[0], bestSpan = 0;
+          shared.forEach(function (s) {
+            nb[s].forEach(function (o) {
+              var sp2 = sharedSpan(r, o, s);
+              if (sp2.to - sp2.from > bestSpan) { bestSpan = sp2.to - sp2.from; best = s; doorC = (sp2.from + sp2.to) / 2; }
+            });
+          });
+          doorSide = best;
+        } else {
+          var byLen2 = ext.slice().sort(function (a, b) { return sideLength(r, b) - sideLength(r, a); });
+          doorSide = byLen2[0] || 's';
+        }
+      }
+      var len = sideLength(r, doorSide);
+      doorW = Math.min(90, Math.max(70, len - 40));
+      doorC = Math.max(doorW / 2 + 8, Math.min(len - doorW / 2 - 8, doorC));
+      r.doors = [{ s: doorSide, c: Math.round(doorC), w: Math.round(doorW) }];
+      r.windows = [];
+      ext.forEach(function (s) {
+        if (s === doorSide) return;
+        var L = sideLength(r, s);
+        if (L < 170) return;
+        var ww = Math.min(170, L - 60);
+        r.windows.push({ s: s, c: Math.round(L / 2), w: Math.round(ww) });
+      });
+    });
+  }
+
+  /* ترسم فتحات الباب والشباك على حيطة أوضة (للشاشة وللـPDF) */
+  function paintOpenings(g, r, s, toX, toY, thick) {
+    var X = toX(r.x), Y = toY(r.y), W = r.w * s, H = r.h * s;
+    function xform(side) {
+      if (side === 's') g.transform(1, 0, 0, 1, X, Y + H);
+      else if (side === 'n') g.transform(-1, 0, 0, -1, X + W, Y);
+      else if (side === 'w') g.transform(0, 1, -1, 0, X, Y);
+      else g.transform(0, -1, 1, 0, X + W, Y + H);
+    }
+    (r.doors || []).forEach(function (d) {
+      var dw = d.w * s;
+      var u0 = d.c * s - dw / 2;
+      g.save();
+      xform(d.s);
+      g.fillStyle = '#ffffff';
+      g.fillRect(u0, -thick, dw, thick * 2);
+      g.strokeStyle = '#8f968a';
+      g.lineWidth = 1.15;
+      g.beginPath(); g.moveTo(u0, 0); g.lineTo(u0, -dw); g.stroke();
+      g.beginPath(); g.arc(u0, 0, dw, -Math.PI / 2, 0); g.stroke();
+      g.restore();
+    });
+    (r.windows || []).forEach(function (w2) {
+      var ww = w2.w * s;
+      var u0 = w2.c * s - ww / 2;
+      g.save();
+      xform(w2.s);
+      g.fillStyle = '#ffffff';
+      g.fillRect(u0, -thick, ww, thick * 2);
+      g.strokeStyle = '#6f8a80';
+      g.lineWidth = Math.max(1.1, thick * .22);
+      g.beginPath(); g.moveTo(u0, thick * .5); g.lineTo(u0 + ww, thick * .5); g.stroke();
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(u0, 0); g.lineTo(u0 + ww, 0);
+      g.moveTo(u0, thick); g.lineTo(u0 + ww, thick);
+      g.moveTo(u0, 0); g.lineTo(u0, thick);
+      g.moveTo(u0 + ww, 0); g.lineTo(u0 + ww, thick);
+      g.stroke();
+      g.restore();
+    });
+  }
+
   function drawPlan() {
     fitView();
+    autoOpenings();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
     ctx.fillStyle = '#eeece4';
@@ -1098,6 +1221,11 @@
       ctx.strokeRect(toScreenX(r.x) + .5, toScreenY(r.y) + .5, r.w * s, r.h * s);
     });
 
+    // 3ب) الأبواب والشبابيك
+    state.rooms.forEach(function (r) {
+      paintOpenings(ctx, r, s, toScreenX, toScreenY, WALL * s);
+    });
+
     // 4) أسماء الأوض (علامة مائية تحت العفش)
     state.rooms.forEach(function (r) { drawRoomTag(r); });
 
@@ -1114,6 +1242,18 @@
     drawFlatDims();
   }
 
+  function tagWorldY(r) {
+    var cands = [r.h - 34, r.h * .5, 34, r.h * .72, r.h * .28];
+    for (var i = 0; i < cands.length; i++) {
+      var cy = cands[i];
+      var clash = (r.items || []).some(function (it) {
+        if (isRug(it)) return false;
+        return it.y < cy + 16 && it.y + it.h > cy - 16;
+      });
+      if (!clash) return cy;
+    }
+    return r.h - 34;
+  }
   function drawRoomTag(r) {
     var X = toScreenX(r.x), Y = toScreenY(r.y), W = r.w * view.s, H = r.h * view.s;
     if (W < 44 || H < 24) return;
@@ -1123,7 +1263,7 @@
     ctx.textBaseline = 'middle';
     var label = r.name + ' · ' + fmt(r.w / 100) + '×' + fmt(r.h / 100) + ' م';
     var ft = fitText(ctx, label, W - 14, fs, 700);
-    var cy = Y + H - Math.max(10, Math.min(H * .1, 17));
+    var cy = toScreenY(r.y + tagWorldY(r));
     ctx.lineJoin = 'round';
     ctx.strokeStyle = 'rgba(255,255,255,.92)';
     ctx.lineWidth = 3;
@@ -1701,44 +1841,79 @@
     return it;
   }
   function genLayout(rooms) {
-    var area = 0;
-    rooms.forEach(function (r) { area += r.w * r.h; });
-    var target = Math.sqrt(area) * 1.4;
-    var rows = [], cur = [], curW = 0;
-    rooms.forEach(function (r) {
-      if (cur.length && (r.ownRow || curW + r.w > target)) { rows.push(cur); cur = []; curW = 0; }
-      cur.push(r);
-      curW += r.w;
-      if (r.ownRow) { rows.push(cur); cur = []; curW = 0; }
-    });
-    if (cur.length) rows.push(cur);
-    // لو الصف الأخير فيه أوضة واحدة، ضمّها للصف اللي قبله
-    if (rows.length > 1 && rows[rows.length - 1].length === 1) {
-      var lone = rows.pop();
-      rows[rows.length - 1] = rows[rows.length - 1].concat(lone);
+    var CORR = 150;                       // عرض الطرقة (سم)
+    var own = [], rest = [];
+    rooms.forEach(function (r) { (r.ownRow ? own : rest).push(r); });
+
+    var order = {};
+    rest.forEach(function (r, i) { order[r.id] = i; });
+
+    // الأوض على صفين متوازنين (الطرقة بينهم)، أو صف واحد لو فيه بلاتوه لوحده
+    var rowA = [], rowB = [], sumA = 0, sumB = 0;
+    if (own.length) {
+      rowA = rest.slice();
+      rowA.forEach(function (r) { sumA += r.w; });
+    } else {
+      rest.slice().sort(function (a, b) { return b.w - a.w; }).forEach(function (r) {
+        if (sumA <= sumB) { rowA.push(r); sumA += r.w; } else { rowB.push(r); sumB += r.w; }
+      });
+      rowA.sort(function (a, b) { return order[a.id] - order[b.id]; });
+      rowB.sort(function (a, b) { return order[a.id] - order[b.id]; });
     }
-    var maxW = 0;
-    rows.forEach(function (row) {
-      var w = 0;
-      row.forEach(function (r) { w += r.w; });
-      if (w > maxW) maxW = w;
-    });
+
+    var W = 400;
+    own.forEach(function (r) { if (r.w > W) W = r.w; });
+    if (sumA > W) W = sumA;
+    if (sumB > W) W = sumB;
+
+    function stretch(row, sum) {
+      if (!row.length || sum <= 0) return;
+      var k = W / sum, acc = 0;
+      row.forEach(function (r, i) {
+        var nw = (i === row.length - 1) ? Math.round(W - acc) : Math.round(r.w * k);
+        r.w = Math.max(160, nw);
+        acc += r.w;
+      });
+    }
+    stretch(rowA, sumA);
+    stretch(rowB, sumB);
+
     var y = 0;
-    rows.forEach(function (row) {
-      var w = 0, maxH = 0;
-      row.forEach(function (r) { w += r.w; if (r.h > maxH) maxH = r.h; });
-      if (row.length === 1) { row[0].x = 0; row[0].y = y; y += row[0].h; return; }
-      var k = Math.min(1.5, maxW / w);
+    own.forEach(function (r) {
+      r.x = Math.round((W - r.w) / 2);
+      r.y = y;
+      y += r.h;
+    });
+
+    function placeRow(row, alignBottom) {
+      if (!row.length) return 0;
+      var maxH = 0;
+      row.forEach(function (r) { if (r.h > maxH) maxH = r.h; });
       var x = 0;
       row.forEach(function (r) {
-        r.w = Math.round(r.w * k);
-        r.h = maxH;
         r.x = x;
-        r.y = y;
+        r.y = alignBottom ? (y + maxH - r.h) : y;
         x += r.w;
       });
       y += maxH;
-    });
+      return maxH;
+    }
+
+    var hall = null;
+    function addHall() {
+      hall = roomSpec('طرقة', 'hall', W / 100, CORR / 100);
+      hall.w = W; hall.h = CORR; hall.x = 0; hall.y = y;
+      y += CORR;
+    }
+
+    if (own.length) {
+      if (rowA.length) { addHall(); placeRow(rowA, false); }
+    } else {
+      placeRow(rowA, true);
+      if (rowA.length && rowB.length) addHall();
+      placeRow(rowB, false);
+    }
+    if (hall) rooms.push(hall);
   }
 
   function furnishBedroom(r, master) {
@@ -1916,7 +2091,6 @@
       rooms.push(roomSpec(b === 0 ? 'أوضة النوم الرئيسية' : 'أوضة نوم ' + (b + 1), 'bed', b === 0 ? 4.6 : 4.0, 3.8));
     }
     for (var i = 0; i < o.baths; i++) rooms.push(roomSpec(o.baths > 1 ? 'حمام ' + (i + 1) : 'حمام', 'bath', 2.4, 1.9));
-    rooms.push(roomSpec('طرقة', 'hall', 3.2, 1.5));
     return rooms;
   }
 
@@ -1956,7 +2130,6 @@
       if (gen.dining) ground.push(roomSpec('سفرة', 'dining', 3.8, 3.2));
       if (gen.kitchen) ground.push(roomSpec('مطبخ', 'kitchen', 3.6, 2.8));
       ground.push(roomSpec('حمام', 'bath', 2.4, 1.9));
-      ground.push(roomSpec('طرقة', 'hall', 3.2, 1.5));
       floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: ground });
       var upper = Math.max(1, gen.floors - 1);
       var per = Math.ceil(gen.beds / upper);
@@ -1970,8 +2143,7 @@
         }
         if (!rooms.length) rooms.push(roomSpec('صالة', 'living', 4.4, 3.8));
         rooms.push(roomSpec('حمام', 'bath', 2.4, 1.9));
-        rooms.push(roomSpec('طرقة', 'hall', 3.2, 1.5));
-        floors.push({ id: uid('f'), name: FLOOR_NAMES[f] || ('دور ' + (f + 1)), rooms: rooms });
+            floors.push({ id: uid('f'), name: FLOOR_NAMES[f] || ('دور ' + (f + 1)), rooms: rooms });
       }
     } else if (kind === 'tower') {
       for (f = 0; f < gen.floors; f++) {
@@ -2247,6 +2419,9 @@
       g.strokeStyle = '#2f322c'; g.lineWidth = Math.max(1.5, s * 2);
       g.strokeRect(ox + r.x * s, oy + r.y * s, r.w * s, r.h * s);
     });
+    state.rooms.forEach(function (r) {
+      paintOpenings(g, r, s, function (wx) { return ox + wx * s; }, function (wy) { return oy + wy * s; }, WALL * s);
+    });
 
     // اسم الأوضة (تحت العفش، عند الحافة السفلية)
     var fsW = Math.max(13, Math.min(26, s * 10));
@@ -2258,7 +2433,7 @@
       g.textBaseline = 'middle';
       var label = r.name + ' · ' + fmt(r.w / 100) + '×' + fmt(r.h / 100) + ' م';
       var ft = fitText(g, label, W - 16, fsW, 700);
-      var cy = Y + H - Math.max(12, Math.min(H * .1, 24));
+      var cy = oy + (r.y + tagWorldY(r)) * s;
       g.lineJoin = 'round';
       g.strokeStyle = 'rgba(255,255,255,.92)';
       g.lineWidth = Math.max(3, ft.fs * .18);
