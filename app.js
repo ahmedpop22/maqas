@@ -10,12 +10,20 @@
   /* ---------------- مكتبة العفش القياسي ---------------- */
   var CATS = [
     { k: 'chairs',  n: 'كراسي' },
-    { k: 'bed',     n: 'أوضة نوم' },
-    { k: 'living',  n: 'صالة' },
+    { k: 'bed',     n: 'سراير ودواليب' },
+    { k: 'living',  n: 'جلسات' },
+    { k: 'tables',  n: 'طرابيزات' },
     { k: 'dining',  n: 'سفرة' },
     { k: 'kitchen', n: 'مطبخ' },
     { k: 'bath',    n: 'حمام' },
-    { k: 'study',   n: 'مكتب' }
+    { k: 'study',   n: 'مكتب' },
+    { k: 'lighting',n: 'إضاءة' },
+    { k: 'soft',    n: 'ستائر وسجاد' },
+    { k: 'decor',   n: 'ديكور ونباتات' },
+    { k: 'tech',    n: 'أجهزة' },
+    { k: 'kids',    n: 'أطفال' },
+    { k: 'outdoor', n: 'بلكونة' },
+    { k: 'studio',  n: 'استوديو' }
   ];
 
   var LIB = [
@@ -71,7 +79,78 @@
     { k: 'lobby',    n: 'كنبة استقبال',     w: 180, h: 85,  cat: 'study', fam: 'sofa', seats: 3 },
     { k: 'partition',n: 'بارتشن فاصل',      w: 120, h: 10,  cat: 'study', fam: 'partition' },
     { k: 'cabinet',  n: 'خزانة ملفات',      w: 90,  h: 45,  cat: 'study', fam: 'drawers' },
-    { k: 'printer',  n: 'ماكينة تصوير',     w: 60,  h: 60,  cat: 'study', fam: 'printer' }
+    { k: 'printer',  n: 'ماكينة تصوير',     w: 60,  h: 60,  cat: 'study', fam: 'printer' },
+
+    /* طرابيزات */
+    { k: 't_round',  n: 'ترابيزة مستديرة',  w: 120, h: 120, cat: 'tables', fam: 'rtable', al: 'طاولة طرابيزة' },
+    { k: 't_coffee_sq', n: 'ترابيزة قهوة مربعة', w: 70, h: 70, cat: 'tables', fam: 'table', al: 'طاولة' },
+    { k: 't_nest',   n: 'طاولة نست',        w: 50,  h: 40,  cat: 'tables', fam: 'table', al: 'طاولة' },
+    { k: 't_console',n: 'كونسول ضيق',       w: 100, h: 30,  cat: 'tables', fam: 'drawers' },
+    { k: 't_bar',    n: 'ترابيزة بار',       w: 120, h: 50,  cat: 'tables', fam: 'table' },
+    { k: 't_long',   n: 'طاولة جانبية طويلة', w: 140, h: 40, cat: 'tables', fam: 'table' },
+
+    /* إضاءة */
+    { k: 'lamp_floor', n: 'أباجورة أرضية',  w: 40,  h: 40,  cat: 'lighting', fam: 'lamp', al: 'لمبة إضاءة' },
+    { k: 'lamp_table', n: 'أباجورة صغيرة',  w: 25,  h: 25,  cat: 'lighting', fam: 'lamp', al: 'لمبة إضاءة' },
+    { k: 'chandelier', n: 'نجفة',           w: 60,  h: 60,  cat: 'lighting', fam: 'lamp', al: 'لمبة إضاءة' },
+    { k: 'spot',     n: 'سبوت إضاءة',       w: 20,  h: 20,  cat: 'lighting', fam: 'lamp', al: 'لمبة' },
+    { k: 'sconce',   n: 'إضاءة حائط',       w: 25,  h: 12,  cat: 'lighting', fam: 'strip' },
+    { k: 'led',      n: 'شريط إضاءة',       w: 150, h: 10,  cat: 'lighting', fam: 'strip' },
+
+    /* ستائر وسجاد */
+    { k: 'curtain',  n: 'ستارة',            w: 200, h: 12,  cat: 'soft', fam: 'curtain', al: 'ستائر' },
+    { k: 'curtain_s',n: 'ستارة شباك',       w: 120, h: 12,  cat: 'soft', fam: 'curtain', al: 'ستائر' },
+    { k: 'rug_round',n: 'سجادة مستديرة',    w: 200, h: 200, cat: 'soft', fam: 'rug_round', al: 'سجاد' },
+    { k: 'rug_runner',n:'سجادة ممر',        w: 300, h: 80,  cat: 'soft', fam: 'rug', al: 'سجاد' },
+    { k: 'rug_small',n: 'سجادة صغيرة',      w: 120, h: 80,  cat: 'soft', fam: 'rug', al: 'سجاد' },
+
+    /* ديكور ونباتات */
+    { k: 'plant_l',  n: 'نبات كبير',        w: 60,  h: 60,  cat: 'decor', fam: 'plant', al: 'شجرة زرع' },
+    { k: 'plant_s',  n: 'نبات صغير',        w: 35,  h: 35,  cat: 'decor', fam: 'plant', al: 'زرع' },
+    { k: 'vase',     n: 'فازة',             w: 25,  h: 25,  cat: 'decor', fam: 'plant' },
+    { k: 'mirror',   n: 'مرآة',             w: 80,  h: 10,  cat: 'decor', fam: 'art', al: 'مراية' },
+    { k: 'painting', n: 'لوحة',             w: 100, h: 10,  cat: 'decor', fam: 'art', al: 'برواز صورة' },
+    { k: 'shelf_wall', n: 'رف حائط',        w: 90,  h: 20,  cat: 'decor', fam: 'shelf' },
+    { k: 'divider',  n: 'بارتشن ديكور',     w: 160, h: 12,  cat: 'decor', fam: 'partition', al: 'فاصل' },
+    { k: 'stairs',   n: 'سلم',              w: 110, h: 280, cat: 'decor', fam: 'stairs', al: 'درج سلم' },
+    { k: 'column',   n: 'عمود',             w: 40,  h: 40,  cat: 'decor', fam: 'box' },
+
+    /* أجهزة */
+    { k: 'tv_wall',  n: 'شاشة معلقة',       w: 120, h: 10,  cat: 'tech', fam: 'tv', al: 'تلفزيون تليفزيون' },
+    { k: 'speaker',  n: 'سماعة',            w: 40,  h: 40,  cat: 'tech', fam: 'box', al: 'سبيكر صوت' },
+    { k: 'ac',       n: 'تكييف',            w: 90,  h: 25,  cat: 'tech', fam: 'box', al: 'مكيف' },
+    { k: 'pc',       n: 'كمبيوتر',          w: 50,  h: 50,  cat: 'tech', fam: 'box', al: 'لابتوب' },
+
+    /* أطفال */
+    { k: 'crib',     n: 'سرير بيبي',        w: 70,  h: 130, cat: 'kids', fam: 'bed', head: 'top', al: 'سرير أطفال' },
+    { k: 'kid_desk', n: 'مكتب أطفال',       w: 90,  h: 50,  cat: 'kids', fam: 'desk', al: 'مكتب دراسي' },
+    { k: 'toy_box',  n: 'صندوق ألعاب',      w: 80,  h: 45,  cat: 'kids', fam: 'drawers', al: 'لعب' },
+    { k: 'kid_shelf',n: 'رف ألعاب',         w: 80,  h: 30,  cat: 'kids', fam: 'shelf' },
+
+    /* بلكونة وخارجي */
+    { k: 'b_chair',  n: 'كرسي بلكونة',      w: 55,  h: 55,  cat: 'outdoor', fam: 'chair', style: 'plastic' },
+    { k: 'b_table',  n: 'ترابيزة بلكونة',   w: 70,  h: 70,  cat: 'outdoor', fam: 'rtable' },
+    { k: 'swing',    n: 'هزاز',             w: 100, h: 60,  cat: 'outdoor', fam: 'sofa', seats: 1 },
+
+    /* استوديو تلفزيوني */
+    { k: 'cyclo',    n: 'خلفية سايكلوراما', w: 500, h: 30,  cat: 'studio', fam: 'cyclo', al: 'خلفية تصوير' },
+    { k: 'camera',   n: 'كاميرا',           w: 70,  h: 70,  cat: 'studio', fam: 'camera', al: 'كاميرا تصوير' },
+    { k: 'light_stand', n: 'كشاف إضاءة',    w: 60,  h: 60,  cat: 'studio', fam: 'light', al: 'إضاءة استوديو' },
+    { k: 'tvdesk',   n: 'مكتب تقديم',       w: 180, h: 70,  cat: 'studio', fam: 'reception', al: 'مكتب مذيع' },
+    { k: 'monitors', n: 'شاشات مراقبة',     w: 180, h: 45,  cat: 'studio', fam: 'monitors', al: 'شاشات كنترول' },
+    { k: 'mixer',    n: 'مكتب كنترول',      w: 200, h: 70,  cat: 'studio', fam: 'desk', al: 'كنترول ميكسر' },
+
+    /* إضافات للفئات القديمة */
+    { k: 'ward4',    n: 'دولاب 4 ضلف',      w: 240, h: 60,  cat: 'bed', fam: 'ward', doors: 4, al: 'خزانة دولاب' },
+    { k: 'island',   n: 'جزيرة مطبخ',       w: 180, h: 90,  cat: 'kitchen', fam: 'counter', al: 'مطبخ' },
+    { k: 'micro',    n: 'ميكروويف',         w: 60,  h: 40,  cat: 'kitchen', fam: 'box' },
+    { k: 'wmachine', n: 'غسالة ملابس',      w: 60,  h: 60,  cat: 'kitchen', fam: 'washer', al: 'غسالة' },
+    { k: 'jacuzzi',  n: 'بانيو كبير',       w: 180, h: 90,  cat: 'bath', fam: 'bath', al: 'بانيو' },
+    { k: 'bath_cab', n: 'خزانة حمام',       w: 60,  h: 40,  cat: 'bath', fam: 'drawers', al: 'خزانة' },
+    { k: 'whiteboard', n: 'سبورة',          w: 150, h: 12,  cat: 'study', fam: 'art', al: 'بورد' },
+    { k: 'sofa_bed', n: 'كنبة سرير',        w: 200, h: 95,  cat: 'living', fam: 'sofa', seats: 3, al: 'صوفا' },
+    { k: 'recliner', n: 'كرسي استرخاء',     w: 85,  h: 85,  cat: 'living', fam: 'chair', style: 'arm' },
+    { k: 'tv_long',  n: 'وحدة تلفزيون كبيرة', w: 240, h: 45, cat: 'living', fam: 'tv', al: 'تلفزيون' }
   ];
   var BY_KEY = {};
   LIB.forEach(function (f) { BY_KEY[f.k] = f; });
@@ -93,7 +172,7 @@
   var KEY = 'ahmod.v2';
   var FLOOR_NAMES = ['الدور الأرضي', 'الدور الأول', 'الدور الثاني', 'الدور الثالث', 'الدور الرابع', 'الروف', 'البدروم'];
   var state = load();
-  var ui = { sel: null, mode: 'furn', cat: 'bed', zoom: 1, panX: 0, panY: 0, dragging: null };
+  var ui = { sel: null, mode: 'furn', cat: 'bed', q: '', zoom: 1, panX: 0, panY: 0, dragging: null };
 
   function uid(p) { return (p || 'id') + Math.random().toString(36).slice(2, 8); }
   function load() {
@@ -208,14 +287,20 @@
     g.fillStyle = fill;
     g.lineWidth = sel ? 2 : 1.3;
 
-    if (fam === 'rug') {
+    if (fam === 'rug' || fam === 'rug_round') {
       g.setLineDash([7, 5]);
       g.fillStyle = 'rgba(198,186,152,.22)';
       g.strokeStyle = '#bdae87';
       g.lineWidth = 1.6;
-      roundRect(g, x, y, w, h, 4); g.fill(); g.stroke();
-      g.lineWidth = 1;
-      roundRect(g, x + 5, y + 5, w - 10, h - 10, 3); g.stroke();
+      if (fam === 'rug_round') {
+        ellipse(g, x + w / 2, y + h / 2, w / 2, h / 2); g.fill(); g.stroke();
+        g.lineWidth = 1;
+        ellipse(g, x + w / 2, y + h / 2, w / 2 - 6, h / 2 - 6); g.stroke();
+      } else {
+        roundRect(g, x, y, w, h, 4); g.fill(); g.stroke();
+        g.lineWidth = 1;
+        roundRect(g, x + 5, y + 5, w - 10, h - 10, 3); g.stroke();
+      }
       g.restore();
       return;
     }
@@ -494,6 +579,117 @@
       g.setLineDash([6, 4]); g.strokeStyle = line; g.lineWidth = 1.2;
       roundRect(g, x, y, w, h, 2); g.stroke();
       g.setLineDash([]);
+    } else if (fam === 'rtable') {
+      ellipse(g, x + w / 2, y + h / 2, w / 2, h / 2); g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = 1;
+      ellipse(g, x + w / 2, y + h / 2, w / 2 - Math.min(w, h) * .12, h / 2 - Math.min(w, h) * .12); g.stroke();
+    } else if (fam === 'lamp') {
+      var lr = Math.min(w, h) / 2;
+      ellipse(g, x + w / 2, y + h / 2, lr, lr); g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = 1;
+      for (var li = 0; li < 8; li++) {
+        var la = li * Math.PI / 4;
+        g.beginPath();
+        g.moveTo(x + w / 2 + Math.cos(la) * lr * .55, y + h / 2 + Math.sin(la) * lr * .55);
+        g.lineTo(x + w / 2 + Math.cos(la) * lr * .92, y + h / 2 + Math.sin(la) * lr * .92);
+        g.stroke();
+      }
+    } else if (fam === 'strip') {
+      g.fillStyle = 'rgba(246,232,178,.7)';
+      roundRect(g, x, y, w, h, Math.max(1, h / 2)); g.fill();
+      g.strokeStyle = '#c9b878'; g.lineWidth = 1; g.stroke();
+    } else if (fam === 'curtain') {
+      g.fillStyle = 'rgba(214,206,232,.55)';
+      g.strokeStyle = '#9d93b8'; g.lineWidth = 1.2;
+      g.beginPath();
+      var amp = Math.max(1.5, Math.min(w, h) * .45);
+      var steps = Math.max(4, Math.round(w / 18));
+      if (w >= h) {
+        for (var ci = 0; ci <= steps; ci++) {
+          var cxp = x + w * ci / steps;
+          var cyp = y + h / 2 + (ci % 2 ? amp : -amp);
+          if (ci === 0) g.moveTo(cxp, cyp); else g.lineTo(cxp, cyp);
+        }
+      } else {
+        for (var cj = 0; cj <= steps; cj++) {
+          var cyp2 = y + h * cj / steps;
+          var cxp2 = x + w / 2 + (cj % 2 ? amp : -amp);
+          if (cj === 0) g.moveTo(cxp2, cyp2); else g.lineTo(cxp2, cyp2);
+        }
+      }
+      g.stroke();
+    } else if (fam === 'plant') {
+      var pr = Math.min(w, h) / 2;
+      ellipse(g, x + w / 2, y + h / 2, pr * .62, pr * .62); g.fill(); g.stroke();
+      g.strokeStyle = '#6f9b6a'; g.lineWidth = 1.1;
+      for (var pi = 0; pi < 6; pi++) {
+        var pa = pi * Math.PI / 3 + .3;
+        g.beginPath();
+        g.moveTo(x + w / 2, y + h / 2);
+        g.quadraticCurveTo(x + w / 2 + Math.cos(pa) * pr * .7, y + h / 2 + Math.sin(pa) * pr * .7,
+          x + w / 2 + Math.cos(pa) * pr, y + h / 2 + Math.sin(pa) * pr);
+        g.stroke();
+      }
+    } else if (fam === 'art') {
+      g.fillStyle = 'rgba(180,196,214,.5)';
+      roundRect(g, x, y, w, h, 2); g.fill();
+      g.strokeStyle = line; g.lineWidth = 1.1; g.stroke();
+    } else if (fam === 'stairs') {
+      roundRect(g, x, y, w, h, 2); g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = 1;
+      var nS = Math.max(4, Math.round(h / 28));
+      for (var si = 1; si < nS; si++) {
+        var sy2 = y + h * si / nS;
+        g.beginPath(); g.moveTo(x + 2, sy2); g.lineTo(x + w - 2, sy2); g.stroke();
+      }
+      g.beginPath(); g.moveTo(x + w / 2, y + h - 8); g.lineTo(x + w / 2, y + 10); g.stroke();
+      g.beginPath(); g.moveTo(x + w / 2 - 5, y + 16); g.lineTo(x + w / 2, y + 9); g.lineTo(x + w / 2 + 5, y + 16); g.stroke();
+    } else if (fam === 'box') {
+      roundRect(g, x, y, w, h, Math.min(5, Math.min(w, h) * .2)); g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = 1;
+      roundRect(g, x + w * .22, y + h * .22, w * .56, h * .56, 2); g.stroke();
+    } else if (fam === 'camera') {
+      roundRect(g, x + w * .1, y + h * .2, w * .8, h * .55, Math.min(4, w * .08)); g.fill(); g.stroke();
+      g.fillStyle = detail;
+      ellipse(g, x + w * .5, y + h * .47, w * .17, w * .17); g.fill();
+      g.strokeStyle = dark; g.lineWidth = 1.1;
+      ellipse(g, x + w * .5, y + h * .47, w * .17, w * .17); g.stroke();
+      ellipse(g, x + w * .5, y + h * .47, w * .07, w * .07); g.stroke();
+      g.beginPath();
+      g.moveTo(x + w * .5, y + h * .75); g.lineTo(x + w * .2, y + h * .95);
+      g.moveTo(x + w * .5, y + h * .75); g.lineTo(x + w * .8, y + h * .95);
+      g.moveTo(x + w * .5, y + h * .75); g.lineTo(x + w * .5, y + h * .97);
+      g.stroke();
+    } else if (fam === 'light') {
+      var lt = Math.min(w, h);
+      g.fillStyle = 'rgba(246,226,150,.85)';
+      roundRect(g, x + lt * .28, y + lt * .28, lt * .44, lt * .44, 3); g.fill();
+      g.strokeStyle = '#b99b3f'; g.lineWidth = 1.1;
+      roundRect(g, x + lt * .28, y + lt * .28, lt * .44, lt * .44, 3); g.stroke();
+      g.strokeStyle = dark;
+      g.beginPath();
+      g.moveTo(x + lt * .5, y + lt * .72); g.lineTo(x + lt * .18, y + lt * .96);
+      g.moveTo(x + lt * .5, y + lt * .72); g.lineTo(x + lt * .82, y + lt * .96);
+      g.stroke();
+    } else if (fam === 'cyclo') {
+      g.fillStyle = 'rgba(176,190,206,.75)';
+      g.fillRect(x, y, w, h);
+      g.strokeStyle = '#8b97a6'; g.lineWidth = 1.2;
+      g.strokeRect(x, y, w, h);
+      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(x + 4, y + h * .5);
+      g.quadraticCurveTo(x + w * .5, y + h * 1.5, x + w - 4, y + h * .5);
+      g.stroke();
+    } else if (fam === 'monitors') {
+      roundRect(g, x, y, w, h, 3); g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = 1;
+      var mw = (w - 12) / 4;
+      for (var mi = 0; mi < 4; mi++) {
+        g.fillStyle = sel ? '#9dc9b2' : '#cfd4cb';
+        g.fillRect(x + 4 + mi * (mw + 1.5), y + 4, mw - 1.5, h - 8);
+        g.strokeRect(x + 4 + mi * (mw + 1.5), y + 4, mw - 1.5, h - 8);
+      }
     } else if (fam === 'printer') {
       roundRect(g, x, y, w, h, 4); g.fill(); g.stroke();
       g.strokeStyle = dark; g.lineWidth = 1;
@@ -588,7 +784,7 @@
   function toWorldX(px) { return (px - view.ox) / view.s; }
   function toWorldY(py) { return (py - view.oy) / view.s; }
 
-  function isRug(it) { return (BY_KEY[it.k] || {}).fam === 'rug'; }
+  function isRug(it) { var f = (BY_KEY[it.k] || {}).fam; return f === 'rug' || f === 'rug_round'; }
   function drawOrder(items) {
     var rugs = [], rest = [];
     items.forEach(function (it) { (isRug(it) ? rugs : rest).push(it); });
@@ -1156,14 +1352,16 @@
   /* ---------------- التوليد التلقائي ---------------- */
   var GEN_KINDS = [
     { k: 'flat',   n: 'شقة' },
-    { k: 'studio', n: 'استوديو' },
+    { k: 'studio', n: 'استوديو سكن' },
+    { k: 'tvstudio', n: 'استوديو تلفزيوني' },
     { k: 'living', n: 'صالة وريسبشن' },
     { k: 'office', n: 'مكتب / شركة' },
     { k: 'villa',  n: 'فيلا' },
     { k: 'tower',  n: 'عمارة' }
   ];
   var gen = { kind: 'flat', beds: 3, baths: 1, kitchen: true, living: true, dining: false,
-              offices: 3, meeting: true, reception: true, floors: 2 };
+              offices: 3, meeting: true, reception: true, floors: 2,
+              cams: 2, desk: true, guests: true, makeup: true, green: true };
 
   function openGen() { renderGen(); $('gen-backdrop').hidden = false; $('gen-sheet').hidden = false; }
   function closeGen() { $('gen-backdrop').hidden = true; $('gen-sheet').hidden = true; }
@@ -1221,8 +1419,16 @@
       toggle('قاعة اجتماعات', 'meeting');
       toggle('ريسبشن', 'reception');
     }
+    if (gen.kind === 'tvstudio') {
+      stepper('عدد الكاميرات', 'cams', 1, 3);
+      toggle('مكتب تقديم', 'desk');
+      toggle('ركن ضيوف', 'guests');
+      toggle('غرفة مكياج', 'makeup');
+      toggle('استراحة ضيوف', 'green');
+    }
     var note = 'هيتبني تصميم جديد ويستبدل اللي على اللوحة. تقدر تعدّل أي حاجة بعد كده بالإيد.';
     if (gen.kind === 'studio') note = 'استوديو واحد كبير: سرير + كنبة + مطبخ صغير + طاولة + دولاب.';
+    if (gen.kind === 'tvstudio') note = 'بلاتوه تصوير بخلفية سايكلوراما وكاميرات وإضاءة + غرفة كنترول منفصلة (وشاشات مراقبة)، ومعاها مكياج واستراحة ضيوف.';
     if (gen.kind === 'living') note = 'صالة كبيرة + ريسيبشن منفصل، الاتنين مفروشين.';
     if (gen.kind === 'office') note = 'مكاتب فردية + حمام، ولو مفعّل: استقبال وقاعة اجتماعات.';
     if (gen.kind === 'tower') note = 'نفس الدور متكرر على كل الأدوار (زي العمارة).';
@@ -1257,7 +1463,7 @@
     var target = Math.sqrt(area) * 1.4;
     var rows = [], cur = [], curW = 0;
     rooms.forEach(function (r) {
-      if (cur.length && curW + r.w > target) { rows.push(cur); cur = []; curW = 0; }
+      if (cur.length && (r.ownRow || curW + r.w > target)) { rows.push(cur); cur = []; curW = 0; }
       cur.push(r);
       curW += r.w;
     });
@@ -1277,6 +1483,7 @@
     rows.forEach(function (row) {
       var w = 0, maxH = 0;
       row.forEach(function (r) { w += r.w; if (r.h > maxH) maxH = r.h; });
+      if (row.length === 1) { row[0].x = 0; row[0].y = y; y += row[0].h; return; }
       var k = Math.min(1.5, maxW / w);
       var x = 0;
       row.forEach(function (r) {
@@ -1377,6 +1584,68 @@
     });
     genPut(r, 'fridge', r.w - 70, r.h - 70, 180);
   }
+  /* --- استوديو تلفزيوني --- */
+  function furnishTvStage(r) {
+    // خلفية السايكلوراما على الحيطة العليا
+    var cw = Math.min(500, Math.max(200, r.w - 80));
+    genPut(r, 'cyclo', (r.w - cw) / 2, 0, 0, cw, 30);
+    // مكتب التقديم في النص قصاد الكاميرا
+    var dW = 180, dH = 70;
+    var dx = (r.w - dW) / 2, dy = Math.round(r.h * .42);
+    var desk = gen.desk ? genPut(r, 'tvdesk', dx, dy, 0, dW, dH) : null;
+    if (desk) {
+      genPut(r, 'deskchair', desk.x + 25, desk.y - 62, 0, 60, 60);
+      genPut(r, 'deskchair', desk.x + 95, desk.y - 62, 0, 60, 60);
+    }
+    // ركن الضيوف جانب مكتب التقديم
+    if (gen.guests) {
+      if (desk) {
+        genPut(r, 'armchair', desk.x - 130, dy - 10, 0, 90, 85);
+        genPut(r, 'armchair', desk.x + dW + 40, dy - 10, 0, 90, 85);
+      } else {
+        genPut(r, 'sofa2', (r.w - 160) / 2, dy, 0);
+      }
+    }
+    // الكاميرات على الحيطة المقابلة
+    var n = Math.max(1, gen.cams || 2);
+    var cy = r.h - 90;
+    for (var i = 0; i < n; i++) {
+      var cx = Math.round(r.w * (i + 1) / (n + 1) - 35);
+      genPut(r, 'camera', cx, cy, 0, 70, 70);
+    }
+    // كشافات الإضاءة على الجانبين
+    [[20, 110], [r.w - 80, 110], [20, r.h - 150], [r.w - 80, r.h - 150]].forEach(function (p) {
+      genPut(r, 'light_stand', p[0], p[1], 0, 60, 60);
+    });
+  }
+  function furnishControl(r) {
+    genPut(r, 'monitors', (r.w - 180) / 2, 0, 0);
+    var my = Math.round(Math.max(110, r.h * .42));
+    var mx = (r.w - 200) / 2;
+    var m = genPut(r, 'mixer', mx, my, 0);
+    if (m) {
+      genPut(r, 'deskchair', m.x + 25, m.y - 62, 0, 60, 60);
+      genPut(r, 'deskchair', m.x + 115, m.y - 62, 0, 60, 60);
+    }
+    genPut(r, 'files', r.w - 45, r.h - 50, 180);
+    genPut(r, 'cabinet', 0, r.h - 45, 0);
+    genPut(r, 'printer', r.w - 60, 60, 0);
+  }
+  function furnishMakeup(r) {
+    var d = genPut(r, 'dresser', (r.w - 120) / 2, 0, 0);
+    if (d) genPut(r, 'ch_office', d.x + 30, d.h + 8, 0, 60, 60);
+    genPut(r, 'ward2', r.w - 120, r.h - 60, 180);
+    genPut(r, 'basin', 0, 0, 0);
+    genPut(r, 'mirror', 0, r.h - 10, 0, 80, 10);
+  }
+  function furnishGreen(r) {
+    genPut(r, 'sofa2', (r.w - 160) / 2, 0, 0);
+    genPut(r, 'coffee', (r.w - 100) / 2, 120, 0);
+    genPut(r, 'tv', (r.w - 180) / 2, r.h - 45, 180);
+    genPut(r, 'armchair', 0, (r.h - 85) / 2, 0);
+    genPut(r, 'plant_l', r.w - 60, r.h - 60, 0);
+  }
+
   function furnishByKind(r) {
     if (r.kind === 'bed') furnishBedroom(r, r.name.indexOf('رئيسية') >= 0);
     else if (r.kind === 'living') furnishLiving(r);
@@ -1388,6 +1657,10 @@
     else if (r.kind === 'meeting') furnishMeeting(r);
     else if (r.kind === 'reception') furnishReceptionRoom(r);
     else if (r.kind === 'studio') furnishStudio(r);
+    else if (r.kind === 'tvstage') furnishTvStage(r);
+    else if (r.kind === 'control') furnishControl(r);
+    else if (r.kind === 'makeup') furnishMakeup(r);
+    else if (r.kind === 'green') furnishGreen(r);
   }
 
   function genFlatRooms(o) {
@@ -1409,6 +1682,15 @@
     var f, i, rooms;
     if (kind === 'studio') {
       floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: [roomSpec('استوديو', 'studio', 6, 4.6)] });
+    } else if (kind === 'tvstudio') {
+      var stage = roomSpec('بلاتوه التصوير', 'tvstage', 10, 7);
+      stage.ownRow = true;
+      rooms = [stage];
+      rooms.push(roomSpec('غرفة الكنترول', 'control', 4.6, 3.6));
+      if (gen.makeup) rooms.push(roomSpec('غرفة المكياج', 'makeup', 3.4, 2.8));
+      if (gen.green) rooms.push(roomSpec('استراحة الضيوف', 'green', 4.0, 3.4));
+      rooms.push(roomSpec('حمام', 'bath', 2.4, 1.9));
+      floors.push({ id: uid('f'), name: 'الاستوديو', rooms: rooms });
     } else if (kind === 'living') {
       floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: [
         roomSpec('صالة', 'living', 6.2, 4.8),
@@ -1567,33 +1849,76 @@
     if (!state.rooms.length) { toast('ضيف أوضة الأول'); openRoomDialog('new'); return; }
     var r = targetRoom();
     ui.cat = catForRoom(r ? r.name : '');
+    ui.q = '';
+    var si = $('library-search');
+    if (si) si.value = '';
     renderLibrary();
     openOverlay('library');
   }
+  /* تبسيط الحروف العربية للبحث */
+  function norm(s) {
+    return String(s == null ? '' : s)
+      .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ؤ/g, 'و')
+      .replace(/ئ/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function libMatches(f, q) {
+    var hay = norm(f.n + ' ' + (f.al || '') + ' ' + (CAT_N[f.cat] || ''));
+    var parts = norm(q).split(' ').filter(function (w) { return w.length > 1; });
+    if (!parts.length) return norm(f.n).indexOf(norm(q)) >= 0;
+    return parts.every(function (w) { return hay.indexOf(w) >= 0; });
+  }
+  var CAT_N = {};
+  CATS.forEach(function (c) { CAT_N[c.k] = c.n; });
   function renderLibrary() {
     var chips = $('library-chips');
+    var inp = $('library-search');
+    var q = inp ? inp.value : '';
+    ui.q = q;
+    var searching = norm(q).length > 0;
     chips.innerHTML = '';
     var activeChip = null;
     CATS.forEach(function (c) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'chip' + (c.k === ui.cat ? ' on' : '');
+      b.className = 'chip' + (!searching && c.k === ui.cat ? ' on' : '');
       b.textContent = c.n;
-      if (c.k === ui.cat) activeChip = b;
-      b.addEventListener('click', function () { ui.cat = c.k; renderLibrary(); });
+      if (!searching && c.k === ui.cat) activeChip = b;
+      b.addEventListener('click', function () {
+        ui.cat = c.k;
+        if (inp) inp.value = '';
+        renderLibrary();
+      });
       chips.appendChild(b);
     });
     if (activeChip) setTimeout(function () { activeChip.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 30);
     var grid = $('library-grid');
     grid.innerHTML = '';
-    LIB.filter(function (f) { return f.cat === ui.cat; }).forEach(function (f) {
+    var list = searching
+      ? LIB.filter(function (f) { return libMatches(f, q); })
+      : LIB.filter(function (f) { return f.cat === ui.cat; });
+    var cnt = $('library-count');
+    if (cnt) cnt.textContent = searching ? (list.length + ' نتيجة') : (list.length + ' قطعة');
+    if (!list.length) {
+      var em = document.createElement('div');
+      em.className = 'lib-empty';
+      em.textContent = 'مفيش قطعة بالاسم ده. جرّب كلمة تانية زي «كنبة» أو «ترابيزة».';
+      grid.appendChild(em);
+      return;
+    }
+    list.forEach(function (f) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'lib-item';
       b.innerHTML = '<span class="lib-icon"></span><span class="lib-text"><span class="lib-name"></span><span class="lib-size"></span></span>';
       b.querySelector('.lib-icon').appendChild(thumbFor(f));
       b.querySelector('.lib-name').textContent = f.n;
-      b.querySelector('.lib-size').textContent = f.w + ' × ' + f.h + ' سم';
+      b.querySelector('.lib-size').textContent = (searching ? (CAT_N[f.cat] || '') + ' · ' : '') + f.w + ' × ' + f.h + ' سم';
       b.addEventListener('click', function () { addItem(f); });
       grid.appendChild(b);
     });
@@ -2042,8 +2367,9 @@
   $('project-name').addEventListener('input', function () { state.project = this.value; save(); });
   $('btn-add-room').addEventListener('click', function () { openRoomDialog('new'); });
   $('btn-open-library').addEventListener('click', openLibrary);
-  $('btn-gen').addEventListener('click', openGen);
-  $('btn-close-gen').addEventListener('click', closeGen);
+  $('library-search').addEventListener('input', function () { renderLibrary(); });
+  $('library-search').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
+  $('btn-gen').addEventListener('click', openGen);  $('btn-close-gen').addEventListener('click', closeGen);
   $('gen-backdrop').addEventListener('click', closeGen);
   $('btn-gen-run').addEventListener('click', runGenerate);
   $('btn-export').addEventListener('click', exportPdf);
