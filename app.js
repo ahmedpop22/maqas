@@ -9,6 +9,7 @@
 
   /* ---------------- مكتبة العفش القياسي ---------------- */
   var CATS = [
+    { k: 'chairs',  n: 'كراسي' },
     { k: 'bed',     n: 'أوضة نوم' },
     { k: 'living',  n: 'صالة' },
     { k: 'dining',  n: 'سفرة' },
@@ -18,6 +19,12 @@
   ];
 
   var LIB = [
+    { k: 'ch_dine',  n: 'كرسي سفرة',        w: 45, h: 50, cat: 'chairs', fam: 'chair', style: 'dining' },
+    { k: 'ch_arm',   n: 'كرسي بمسند',       w: 50, h: 55, cat: 'chairs', fam: 'chair', style: 'arm' },
+    { k: 'ch_office',n: 'كرسي مكتب',        w: 60, h: 60, cat: 'chairs', fam: 'chair', style: 'office' },
+    { k: 'ch_plastic',n:'كرسي بلاستيك',     w: 45, h: 45, cat: 'chairs', fam: 'chair', style: 'plastic' },
+    { k: 'ch_kid',   n: 'كرسي أطفال',       w: 35, h: 35, cat: 'chairs', fam: 'chair', style: 'plastic' },
+    { k: 'ch_stool', n: 'كرسي بار',         w: 40, h: 40, cat: 'chairs', fam: 'chair', style: 'stool' },
     { k: 'bed180',   n: 'سرير كبير',        w: 180, h: 200, cat: 'bed', fam: 'bed', head: 'top' },
     { k: 'bed160',   n: 'سرير مزدوج',       w: 160, h: 200, cat: 'bed', fam: 'bed', head: 'top' },
     { k: 'bed100',   n: 'سرير فردي',        w: 100, h: 200, cat: 'bed', fam: 'bed', head: 'top' },
@@ -39,7 +46,7 @@
     { k: 'rug',      n: 'سجادة',            w: 200, h: 150, cat: 'living', fam: 'rug' },
     { k: 'dtable6',  n: 'طاولة سفرة 6 أفراد', w: 160, h: 90, cat: 'dining', fam: 'dtable', chairs: 6 },
     { k: 'dtable4',  n: 'طاولة سفرة 4 أفراد', w: 120, h: 80, cat: 'dining', fam: 'dtable', chairs: 4 },
-    { k: 'dchair',   n: 'كرسي سفرة',        w: 45,  h: 50,  cat: 'dining', fam: 'chair' },
+    { k: 'dchair',   n: 'كرسي سفرة',        w: 45,  h: 50,  cat: 'dining', fam: 'chair', style: 'dining' },
     { k: 'buffet',   n: 'بوفيه',            w: 180, h: 45,  cat: 'dining', fam: 'drawers' },
     { k: 'cupboard', n: 'دولاب سفرة',       w: 120, h: 45,  cat: 'dining', fam: 'ward', doors: 2 },
     { k: 'kunit',    n: 'وحدة مطبخ',        w: 60,  h: 60,  cat: 'kitchen', fam: 'counter' },
@@ -54,7 +61,7 @@
     { k: 'wc',       n: 'تواليت',           w: 40,  h: 65,  cat: 'bath', fam: 'wc' },
     { k: 'washer',   n: 'غسالة',            w: 60,  h: 60,  cat: 'bath', fam: 'washer' },
     { k: 'desk',     n: 'مكتب',             w: 140, h: 70,  cat: 'study', fam: 'desk' },
-    { k: 'deskchair',n: 'كرسي مكتب',        w: 60,  h: 60,  cat: 'study', fam: 'chair' },
+    { k: 'deskchair',n: 'كرسي مكتب',        w: 60,  h: 60,  cat: 'study', fam: 'chair', style: 'office' },
     { k: 'desksmall',n: 'مكتب طالب',        w: 120, h: 60,  cat: 'study', fam: 'desk' },
     { k: 'bookcase', n: 'رف كتب',           w: 80,  h: 30,  cat: 'study', fam: 'shelf' },
     { k: 'files',    n: 'درج ملفات',        w: 45,  h: 50,  cat: 'study', fam: 'drawers' }
@@ -268,10 +275,53 @@
         }
       }
     } else if (fam === 'chair') {
-      roundRect(g, x, y, w, h, Math.min(6, Math.min(w, h) * .22)); g.fill(); g.stroke();
-      var cb = edgeBox(x + 2, y + 2, w - 4, h - 4, back, Math.max(5, Math.min(w, h) * .22));
-      g.fillStyle = detail;
-      roundRect(g, cb.x, cb.y, cb.w, cb.h, 2); g.fill();
+      var st = lib.style || 'dining';
+      var m = Math.min(w, h);
+      var rad = Math.min(7, m * .2);
+      // المقعد
+      roundRect(g, x, y, w, h, rad); g.fill(); g.stroke();
+      if (m > 15 && st !== 'stool') {
+        g.strokeStyle = detail; g.lineWidth = 1;
+        roundRect(g, x + m * .09, y + m * .09, w - m * .18, h - m * .18, Math.max(2, rad * .7));
+        g.stroke();
+      }
+      // مسند الظهر: شريط غامق على الجهة الخلفية
+      if (st !== 'stool') {
+        var bt = Math.max(2.6, Math.min(m * (st === 'plastic' ? .2 : .26), 16));
+        var bb = edgeBox(x, y, w, h, back, bt);
+        g.fillStyle = dark; g.strokeStyle = line; g.lineWidth = 1;
+        roundRect(g, bb.x, bb.y, bb.w, bb.h, Math.min(3, bt * .45)); g.fill(); g.stroke();
+      }
+      // مساند جانبية (كرسي بمسند / كرسي مكتب)
+      if ((st === 'arm' || st === 'office') && m > 14) {
+        var at = Math.max(2.2, Math.min(m * .15, 11));
+        var al = (back === 0 || back === 2 ? h : w) * .44;
+        g.fillStyle = dark;
+        if (back === 0 || back === 2) {
+          var ay = back === 0 ? y + bt : y + h - bt - al;
+          roundRect(g, x, ay, at, al, 1.5); g.fill();
+          roundRect(g, x + w - at, ay, at, al, 1.5); g.fill();
+        } else {
+          var ax = back === 3 ? x + bt : x + w - bt - al;
+          roundRect(g, ax, y, al, at, 1.5); g.fill();
+          roundRect(g, ax, y + h - at, al, at, 1.5); g.fill();
+        }
+      }
+      // قاعدة كرسي المكتب بخمس عجل
+      if (st === 'office' && m > 20) {
+        var ocx = x + w / 2, ocy = y + h / 2, orad = Math.min(w, h) * .3;
+        g.strokeStyle = dark; g.lineWidth = 1;
+        g.beginPath();
+        for (var oq = 0; oq < 5; oq++) {
+          var oa = oq * Math.PI * 2 / 5 - Math.PI / 2;
+          g.moveTo(ocx, ocy);
+          g.lineTo(ocx + Math.cos(oa) * orad, ocy + Math.sin(oa) * orad);
+        }
+        g.stroke();
+        g.beginPath(); g.arc(ocx, ocy, Math.max(1.6, m * .07), 0, Math.PI * 2);
+        g.fillStyle = dark; g.fill();
+      }
+      g.fillStyle = fill; g.strokeStyle = line;
     } else if (fam === 'table' || fam === 'desk') {
       roundRect(g, x, y, w, h, Math.min(4, Math.min(w, h) * .08)); g.fill(); g.stroke();
       g.strokeStyle = dark; g.lineWidth = 1;
@@ -284,8 +334,8 @@
       var cs = Math.max(6, Math.min(45 * s, Math.min(w, h) * .32));
       var gap2 = Math.max(2, 4 * s);
       g.fillStyle = fill; g.strokeStyle = line; g.lineWidth = 1.1;
-      var n = lib.chairs || 4;
-      var perSide = n >= 6 ? 2 : 1;
+      var n = it.realChairs ? 0 : (lib.chairs || 4);
+      var perSide = n === 0 ? 0 : (n >= 6 ? 2 : 1);
       var idx;
       for (idx = 0; idx < perSide; idx++) {
         var cw2 = Math.min(cs, (w - gap2 * 4) / perSide - gap2);
@@ -293,7 +343,7 @@
         roundRect(g, cxx, y - cs - gap2, cw2, cs, 2); g.fill(); g.stroke();
         roundRect(g, cxx, y + h + gap2, cw2, cs, 2); g.fill(); g.stroke();
       }
-      if (h > cs * 2 + gap2 * 3) {
+      if (n > 0 && h > cs * 2 + gap2 * 3) {
         roundRect(g, x - cs - gap2, y + h / 2 - cs / 2, cs, cs, 2); g.fill(); g.stroke();
         roundRect(g, x + w + gap2, y + h / 2 - cs / 2, cs, cs, 2); g.fill(); g.stroke();
       }
@@ -411,7 +461,7 @@
     var innerW = w - 8, innerH = h - 6;
     var base = fsBase || 11;
     var fs0 = Math.min(base, Math.max(6.5, Math.min(w * .19, h * .42)));
-    if (innerH >= fs0 + 3 && innerW > 16 && fs0 >= 6.4 && (fsBase > 11 || s >= 0.42)) {
+    if (innerH >= fs0 + 3 && innerW > 16 && fs0 >= 6.4 && (fsBase > 11 || s >= 0.42) && (fsBase > 11 || (w >= 76 && h >= 46))) {
       var ft = fitText(g, it.name, innerW, fs0, 600);
       var fs = ft.fs;
       g.textAlign = 'center';
@@ -560,7 +610,10 @@
       ctx.strokeRect(toScreenX(r.x) + .5, toScreenY(r.y) + .5, r.w * s, r.h * s);
     });
 
-    // 4) العفش
+    // 4) أسماء الأوض (علامة مائية تحت العفش)
+    state.rooms.forEach(function (r) { drawRoomTag(r); });
+
+    // 5) العفش
     state.rooms.forEach(function (r) {
       var ox = toScreenX(r.x), oy = toScreenY(r.y);
       var selItem = (ui.sel && ui.sel.type === 'item') ? ui.sel.id : null;
@@ -569,37 +622,29 @@
       });
     });
 
-    // 5) أسماء الأوض فوق الرسم
-    state.rooms.forEach(function (r) { drawRoomTag(r); });
-
     // 6) مقاس الشقة كله
     drawFlatDims();
   }
 
   function drawRoomTag(r) {
     var X = toScreenX(r.x), Y = toScreenY(r.y), W = r.w * view.s, H = r.h * view.s;
-    if (W < 40 || H < 22) return;
-    var fs = Math.max(9, Math.min(20, W / 8));
+    if (W < 44 || H < 24) return;
+    var fs = Math.max(8.5, Math.min(15, W / 11));
     ctx.direction = 'rtl';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    var ft = fitText(ctx, r.name, W - 18, fs, 700);
-    var cy = Y + H / 2 - (H > 74 ? ft.fs * .55 : 0);
+    var label = r.name + ' · ' + fmt(r.w / 100) + '×' + fmt(r.h / 100) + ' م';
+    var ft = fitText(ctx, label, W - 14, fs, 700);
+    var cy = Y + H - Math.max(10, Math.min(H * .1, 17));
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(255,255,255,.9)';
-    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = 'rgba(255,255,255,.92)';
+    ctx.lineWidth = 3;
     ctx.font = '700 ' + ft.fs + 'px "Segoe UI",Tahoma,system-ui,sans-serif';
     ctx.strokeText(ft.t, X + W / 2, cy);
-    ctx.fillStyle = '#9d9a8e';
+    ctx.fillStyle = '#a3a094';
     ctx.fillText(ft.t, X + W / 2, cy);
-    if (H > 74) {
-      var fD = Math.max(7.5, ft.fs * .62);
-      ctx.font = '400 ' + fD + 'px "Segoe UI",Tahoma,system-ui,sans-serif';
-      ctx.strokeText(fmt(r.w / 100) + ' × ' + fmt(r.h / 100) + ' م', X + W / 2, cy + ft.fs * .95);
-      ctx.fillStyle = '#b3b0a4';
-      ctx.fillText(fmt(r.w / 100) + ' × ' + fmt(r.h / 100) + ' م', X + W / 2, cy + ft.fs * .95);
-    }
   }
+
 
   function drawFlatDims() {
     var bb = bounds();
@@ -757,7 +802,10 @@
       return;
     }
     if (ids.length === 0) {
-      if (gesture && (gesture.type === 'dragItem' || gesture.type === 'dragRoom') && gesture.moved) save();
+      if (gesture && (gesture.type === 'dragItem' || gesture.type === 'dragRoom') && gesture.moved) {
+        if (gesture.type === 'dragItem' && snapChairToTable(gesture.item, gesture.room)) drawPlan();
+        save();
+      }
       if (gesture && gesture.type === 'pan' && !gesture.moved) handleDoubleTap({ x: gesture.x, y: gesture.y });
       gesture = null;
     }
@@ -804,6 +852,86 @@
     it.y = Math.max(0, Math.min(Math.max(0, r.h - it.h), it.y));
   }
 
+  function famOf(it) { return (BY_KEY[it.k] || {}).fam || ''; }
+  function isChairItem(it) { return famOf(it) === 'chair'; }
+  function isTableItem(it) {
+    var f = famOf(it);
+    return f === 'dtable' || f === 'table' || f === 'desk';
+  }
+  function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  /* لما تسيب كرسي جنب ترابيزة، يلزق في الحافة ويقابلها */
+  function snapChairToTable(it, r) {
+    if (!isChairItem(it)) return false;
+    var cx = it.x + it.w / 2, cy = it.y + it.h / 2, best = null, bd = 1e9;
+    r.items.forEach(function (t) {
+      if (t.id === it.id || !isTableItem(t)) return;
+      var dx = Math.max(t.x - cx, 0, cx - (t.x + t.w));
+      var dy = Math.max(t.y - cy, 0, cy - (t.y + t.h));
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d < bd) { bd = d; best = t; }
+    });
+    if (!best || bd > 70) return false;
+    var gap = 2;
+    var leftGap = Math.abs(cx - best.x), rightGap = Math.abs((best.x + best.w) - cx);
+    var topGap = Math.abs(cy - best.y), botGap = Math.abs((best.y + best.h) - cy);
+    var mn = Math.min(leftGap, rightGap, topGap, botGap);
+    if (mn === topGap) {
+      it.rot = 0;
+      it.x = clampNum(cx - it.w / 2, best.x, best.x + best.w - it.w);
+      it.y = best.y - it.h - gap;
+    } else if (mn === botGap) {
+      it.rot = 180;
+      it.x = clampNum(cx - it.w / 2, best.x, best.x + best.w - it.w);
+      it.y = best.y + best.h + gap;
+    } else if (mn === leftGap) {
+      it.rot = 270;
+      it.y = clampNum(cy - it.h / 2, best.y, best.y + best.h - it.h);
+      it.x = best.x - it.w - gap;
+    } else {
+      it.rot = 90;
+      it.y = clampNum(cy - it.h / 2, best.y, best.y + best.h - it.h);
+      it.x = best.x + best.w + gap;
+    }
+    snapItem(it, r);
+    return true;
+  }
+
+  /* كراسي حوالين الترابيزة بضغطة */
+  function chairsAround(it, r) {
+    var lib = BY_KEY[it.k] || {};
+    var count = lib.chairs || 4;
+    var proto = BY_KEY['ch_dine'];
+    var cw = proto.w, chh = proto.h;
+    var gap = 3;
+    var long = count >= 6 ? 2 : Math.max(1, Math.floor(count / 2));
+    var short = count >= 6 ? Math.max(1, Math.round((count - 4) / 2)) : 0;
+    var made = 0, skipped = 0;
+
+    function put(cx, cy, rot) {
+      var x = Math.round(cx - cw / 2), y = Math.round(cy - chh / 2);
+      if (x < 0 || y < 0 || x + cw > r.w || y + chh > r.h) { skipped++; return; }
+      r.items.push({ id: uid('i'), k: proto.k, name: proto.n, x: x, y: y, w: cw, h: chh, rot: rot });
+      made++;
+    }
+
+    var i, cx;
+    for (i = 0; i < long; i++) {
+      cx = it.x + it.w * (i + 1) / (long + 1);
+      put(cx, it.y - chh / 2 - gap, 0);
+      put(cx, it.y + it.h + chh / 2 + gap, 180);
+    }
+    if (short) {
+      for (i = 0; i < short; i++) {
+        var cy = it.y + it.h * (i + 1) / (short + 1);
+        put(it.x - cw / 2 - gap, cy, 270);
+        put(it.x + it.w + cw / 2 + gap, cy, 90);
+      }
+    }
+    if (made) { it.realChairs = true; save(); drawPlan(); }
+    return { made: made, skipped: skipped };
+  }
+
   function snapRoom(r) {
     var G = 10;
     r.x = Math.round(r.x / G) * G;
@@ -845,6 +973,11 @@
       $('sel-dims').textContent = fmt(it.w) + ' × ' + fmt(it.h) + ' سم';
       $('sel-item-actions').hidden = false;
       $('sel-room-actions').hidden = true;
+      var famT = famOf(it);
+      var isT = famT === 'dtable' || famT === 'desk';
+      $('btn-chairs').hidden = !isT;
+      $('btn-wider').hidden = isT;
+      $('btn-narrower').hidden = isT;
     } else {
       var r = roomById(ui.sel.id);
       if (!r) { bar.hidden = true; return; }
@@ -1053,35 +1186,30 @@
       g.strokeRect(ox + r.x * s, oy + r.y * s, r.w * s, r.h * s);
     });
 
-    var fsF = Math.max(11, Math.min(26, s * 9));
-    state.rooms.forEach(function (r) {
-      var rx = ox + r.x * s, ry = oy + r.y * s;
-      drawOrder(r.items).forEach(function (it) { paintItem(g, it, false, s, rx, ry, fsF); });
-    });
-
-    // اسم الأوضة فوق الرسم
-    var fsW = Math.max(14, Math.min(30, s * 12));
+    // اسم الأوضة (تحت العفش، عند الحافة السفلية)
+    var fsW = Math.max(13, Math.min(26, s * 10));
     state.rooms.forEach(function (r) {
       var X = ox + r.x * s, Y = oy + r.y * s, W = r.w * s, H = r.h * s;
       if (W < 50 || H < 26) return;
       g.direction = 'rtl';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      var ft = fitText(g, r.name, W - 24, fsW, 700);
-      var cy = Y + H / 2 - (H > 90 ? ft.fs * .55 : 0);
+      var label = r.name + ' · ' + fmt(r.w / 100) + '×' + fmt(r.h / 100) + ' م';
+      var ft = fitText(g, label, W - 16, fsW, 700);
+      var cy = Y + H - Math.max(12, Math.min(H * .1, 24));
       g.lineJoin = 'round';
       g.strokeStyle = 'rgba(255,255,255,.92)';
       g.lineWidth = Math.max(3, ft.fs * .18);
       g.font = '700 ' + ft.fs + 'px "Segoe UI",Tahoma,system-ui,sans-serif';
       g.strokeText(ft.t, X + W / 2, cy);
-      g.fillStyle = '#9d9a8e';
+      g.fillStyle = '#a3a094';
       g.fillText(ft.t, X + W / 2, cy);
-      if (H > 90) {
-        g.font = '400 ' + Math.max(11, ft.fs * .6) + 'px "Segoe UI",Tahoma,system-ui,sans-serif';
-        g.strokeText(fmt(r.w / 100) + ' × ' + fmt(r.h / 100) + ' م', X + W / 2, cy + ft.fs * .95);
-        g.fillStyle = '#b3b0a4';
-        g.fillText(fmt(r.w / 100) + ' × ' + fmt(r.h / 100) + ' م', X + W / 2, cy + ft.fs * .95);
-      }
+    });
+
+    var fsF = Math.max(11, Math.min(26, s * 9));
+    state.rooms.forEach(function (r) {
+      var rx = ox + r.x * s, ry = oy + r.y * s;
+      drawOrder(r.items).forEach(function (it) { paintItem(g, it, false, s, rx, ry, fsF); });
     });
 
     // مقاس الشقة كله
@@ -1402,6 +1530,15 @@
     snapItem(it, r);
     updateSelBar(); drawPlan(); save();
   }
+  $('btn-chairs').addEventListener('click', function () {
+    var it = selItem(); if (!it) return;
+    var r = roomById(ui.sel.roomId); if (!r) return;
+    if (it.realChairs) { toast('الكراسي مركبة حوالين الترابيزة — اسحبها زي ما تحب'); return; }
+    var res = chairsAround(it, r);
+    if (!res.made) { toast('مفيش مكان للكراسي — بعّد الترابيزة عن الحيطة'); return; }
+    toast('اتحط ' + res.made + ' كراسي' + (res.skipped ? '، و' + res.skipped + ' مش لاقيين مكان' : ''));
+    updateSelBar(); drawPlan();
+  });
   $('btn-wider').addEventListener('click', function () { resizeItem(10); });
   $('btn-narrower').addEventListener('click', function () { resizeItem(-10); });
   $('btn-delete').addEventListener('click', function () {
