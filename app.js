@@ -139,6 +139,8 @@
     { k: 'tvdesk',   n: 'مكتب تقديم',       w: 180, h: 70,  cat: 'studio', fam: 'reception', al: 'مكتب مذيع' },
     { k: 'monitors', n: 'شاشات مراقبة',     w: 180, h: 45,  cat: 'studio', fam: 'monitors', al: 'شاشات كنترول' },
     { k: 'mixer',    n: 'مكتب كنترول',      w: 200, h: 70,  cat: 'studio', fam: 'desk', al: 'كنترول ميكسر' },
+    { k: 'mic',      n: 'مايك',             w: 45,  h: 45,  cat: 'studio', fam: 'mic', al: 'ميكروفون' },
+    { k: 'screen',   n: 'شاشة عرض',         w: 120, h: 22,  cat: 'studio', fam: 'tv',  al: 'شاشات' },
 
     /* إضافات للفئات القديمة */
     { k: 'ward4',    n: 'دولاب 4 ضلف',      w: 240, h: 60,  cat: 'bed', fam: 'ward', doors: 4, al: 'خزانة دولاب' },
@@ -220,7 +222,6 @@
   /* ---------------- المشاريع والحد المجاني ---------------- */
   var PROJ_KEY = 'ahmod.projects.v1';
   var META_KEY = 'ahmod.meta.v1';
-  var FREE_LIMIT = 3;
 
   function readJSON(k, d) {
     try { var r = localStorage.getItem(k); return r ? JSON.parse(r) : d; } catch (e) { return d; }
@@ -324,13 +325,13 @@
     note.innerHTML = '';
     var nb = document.createElement('b');
     if (acctPro()) {
-      nb.textContent = 'اشتراك مفتوح — مشاريع بلا حد';
+      nb.textContent = 'اشتراك مفتوح — التوليد التلقائي و PDF نضيف';
       note.appendChild(nb);
     } else {
-      nb.textContent = 'مستخدم ' + acctUsed() + ' من ' + FREE_LIMIT + ' مشاريع';
+      nb.textContent = 'الرسم بإيدك مجاني وبلا حد';
       note.appendChild(nb);
       var sp = document.createElement('span');
-      sp.textContent = ' · الحد مش بيرجع لو مسحت';
+      sp.textContent = ' · التوليد التلقائي بكود';
       note.appendChild(sp);
     }
     var box = $('proj-list');
@@ -397,23 +398,16 @@
     if (oc) oc.hidden = !cloudReady();
     var price = $('plan-price');
     price.textContent = acctPro()
-      ? (acct.on ? 'اشتراكك مفعّل على حسابك — مشاريع بلا حد.' : 'الاشتراك شغال على الجهاز ده.')
-      : 'النسخة المجانية: ' + FREE_LIMIT + ' مشاريع كحد أقصى. الاشتراك 300 جنيه في الشهر = مشاريع بلا حد + PDF نضيف + شعار المكتب + حصر بالتكلفة.';
+      ? (acct.on ? 'اشتراكك مفعّل على حسابك — توليد تلقائي و PDF نضيف.' : 'الاشتراك شغال على الجهاز ده.')
+      : 'الاشتراك 300 جنيه في الشهر = توليد تلقائي بلا حد + PDF نضيف من غير علامة مائية + شعار مكتبك + حصر بالتكلفة.';
   }
 
   function newProject() {
     var m = metaStore();
-    var usedNow = acctUsed();
-    if (!acctPro() && usedNow >= FREE_LIMIT) { closeProjects(); showLimit(); return; }
     syncProject();
-    var nextNo = usedNow + 1;
-    if (acct.on && window.Cloud) {
-      acct.used = nextNo;
-      try { window.Cloud.bumpUsed().then(function (u) { if (u) { acct.used = u; renderProjects(); } }).catch(function () {}); } catch (e) {}
-    } else {
-      m.used = nextNo;
-      writeMeta(m);
-    }
+    var nextNo = Math.max(1, Math.max(m.used || 0, projStore().list.length) + 1);
+    m.used = nextNo;
+    writeMeta(m);
     var s = projStore();
     var p = { id: uid('p'), name: 'مشروع ' + nextNo, board: blankBoard(), created: Date.now(), savedAt: Date.now() };
     s.list.push(p);
@@ -429,7 +423,7 @@
     renderFloors();
     drawPlan();
     saveNow();
-    toast('مشروع جديد · ' + nextNo + ' من ' + FREE_LIMIT);
+    toast('مشروع جديد · ' + nextNo);
   }
   function openProject(id) {
     if (id === projStore().activeId) { closeProjects(); return; }
@@ -866,17 +860,10 @@
   function bpCreate() {
     if (!bp.rooms.length) return;
     var m = metaStore();
-    var usedNow2 = acctUsed();
-    if (!acctPro() && usedNow2 >= FREE_LIMIT) { closeBp(); showLimit(); return; }
     syncProject();
-    var nextNo2 = usedNow2 + 1;
-    if (acct.on && window.Cloud) {
-      acct.used = nextNo2;
-      try { window.Cloud.bumpUsed().then(function (u) { if (u) { acct.used = u; renderProjects(); } }).catch(function () {}); } catch (e) {}
-    } else {
-      m.used = nextNo2;
-      writeMeta(m);
-    }
+    var nextNo2 = Math.max(1, Math.max(m.used || 0, projStore().list.length) + 1);
+    m.used = nextNo2;
+    writeMeta(m);
     var s = projStore();
     var p = {
       id: uid('p'), name: 'مخطط مرفوع ' + nextNo2,
@@ -1013,10 +1000,7 @@
     window.Cloud.init().then(function (ok) {
       if (!ok) return;
       var u = window.Cloud.user();
-      if (!u) {
-        if (!localStorage.getItem('ahmod.nologin')) setTimeout(function () { openLogin(); }, 600);
-        return;
-      }
+      if (!u) return;
       acct.on = true;
       acct.email = u.email || '';
       window.Cloud.ensureProfile().then(function (pr) {
@@ -1054,7 +1038,7 @@
       if (r && r.ok) {
         acct.plan = 'paid';
         closeCode();
-        closeLimit();
+        closePay();
         renderProjects();
         toast('تم تفعيل الكود — بقى عندك مشاريع بلا حد');
         return;
@@ -1069,15 +1053,16 @@
       codeErr('مفيش اتصال بالسيرفر — جرّب تاني');
     });
   }
-  function showLimit() {
-    var lc = $('btn-limit-code');
-    if (lc) lc.hidden = !cloudReady();
-    $('limit-backdrop').hidden = false;
-    $('limit-dialog').hidden = false;
+  function showPay() {
+    var pc = $('btn-pay-code'), pl = $('btn-pay-login');
+    if (pc) pc.hidden = !cloudReady() || !acct.on;
+    if (pl) pl.hidden = !cloudReady() || acct.on;
+    $('pay-backdrop').hidden = false;
+    $('pay-dialog').hidden = false;
   }
-  function closeLimit() {
-    $('limit-backdrop').hidden = true;
-    $('limit-dialog').hidden = true;
+  function closePay() {
+    $('pay-backdrop').hidden = true;
+    $('pay-dialog').hidden = true;
   }
 
   function roomById(id) {
@@ -2362,6 +2347,216 @@
   }
 
   /* ---------------- التوليد التلقائي ---------------- */
+
+  /* ---------------- فهم المطلوب المكتوب بالعربي ---------------- */
+  var lastBrief = null, lastExtrasPlaced = [];
+  var AR_NUM = {
+    'واحد':1,'واحده':1,'اتنين':2,'اثنين':2,'اتنتين':2,'تلاته':3,'ثلاثه':3,'تلات':3,'ثلاث':3,
+    'اربعه':4,'اربع':4,'خمسه':5,'خمس':5,'سته':6,'ست':6,'سبعه':7,'سبع':7,
+    'تمانيه':8,'ثمانيه':8,'تمن':8,'تسعه':9,'تسع':9,'عشره':10,'عشر':10,
+    'عشرين':20,'تلاتين':30,'ثلاثين':30,'اربعين':40,'خمسين':50,'ستين':60,
+    'سبعين':70,'تمانين':80,'ثمانين':80,'تسعين':90,'مئه':100,'ميه':100,'مايه':100
+  };
+  var AR_TENS = { 'عشرين':20,'تلاتين':30,'ثلاثين':30,'اربعين':40,'خمسين':50,'ستين':60,
+                  'سبعين':70,'تمانين':80,'ثمانين':80,'تسعين':90 };
+
+  function normAr(s) {
+    s = String(s || '');
+    s = s.replace(/[\u0660-\u0669]/g, function (c) { return String(c.charCodeAt(0) - 0x0660); });
+    s = s.replace(/[\u06F0-\u06F9]/g, function (c) { return String(c.charCodeAt(0) - 0x06F0); });
+    s = s.replace(/[\u064B-\u0652\u0640]/g, '');
+    s = s.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي');
+    s = s.replace(/[،,.!؟?؛:()\[\]{}"'«»\/\\\-]/g, ' ');
+    return s.replace(/\s+/g, ' ').trim();
+  }
+
+  function briefNums(tk) {
+    var out = [];
+    for (var i = 0; i < tk.length; i++) {
+      var t = tk[i], prev = tk[i - 1] || '';
+      if (/^\d+$/.test(t)) { out.push({ i: i, v: parseInt(t, 10) }); continue; }
+      var bare = t.replace(/^و/, '');
+      if (AR_TENS[t] || AR_TENS[bare]) {
+        var tens = AR_TENS[t] || AR_TENS[bare];
+        var unit = AR_NUM[prev];
+        if (unit && unit < 10) out.push({ i: i, v: unit + tens });
+        else out.push({ i: i, v: tens });
+        continue;
+      }
+      if (AR_NUM[t] && !AR_TENS[t]) out.push({ i: i, v: AR_NUM[t] });
+    }
+    return out;
+  }
+
+  function bestNum(tk, nums, words, span) {
+    var best = null;
+    for (var i = 0; i < tk.length; i++) {
+      var w = tk[i], bare = w.replace(/^(و|ف)/, '').replace(/^(بال|كال|لل|ال)/, '');
+      if (words.indexOf(w) < 0 && words.indexOf(bare) < 0) continue;
+      for (var j = 0; j < nums.length; j++) {
+        var d = Math.abs(nums[j].i - i);
+        if (d <= (span || 2) && (!best || d < best.d)) best = { d: d, v: nums[j].v };
+      }
+    }
+    return best ? best.v : null;
+  }
+
+  function briefNear(nums, idx, span) {
+    var best = null;
+    for (var i = 0; i < nums.length; i++) {
+      var d = Math.abs(nums[i].i - idx);
+      if (d <= (span || 3) && (!best || d < best.d)) best = { d: d, v: nums[i].v };
+    }
+    return best ? best.v : null;
+  }
+
+  function briefKind(raw) {
+    if (/توك ?شو|توكشو|بلاتوه|استوديو تلفزيوني|استوديو تصوير|برنامج/.test(raw)) return 'tvstudio';
+    if (/فيلا|فيله/.test(raw)) return 'villa';
+    if (/عماره|ابراج|برج/.test(raw)) return 'tower';
+    if (/شقه/.test(raw)) return 'flat';
+    if (/مكتب|شركه|اداري/.test(raw)) return 'office';
+    if (/استوديو/.test(raw)) return 'studio';
+    if (/صاله|ريسبشن|معيشه/.test(raw)) return 'living';
+    return null;
+  }
+
+  function parseBrief(text) {
+    var raw = normAr(text);
+    if (!raw) return null;
+    var tk = raw.split(' ');
+    var nums = briefNums(tk);
+    function strip(w) {
+      return w.replace(/^(و|ف)/, '').replace(/^(بال|كال|لل|ال)/, '');
+    }
+    function at(words) {
+      for (var i = 0; i < tk.length; i++) {
+        var w = tk[i], bare = strip(w);
+        if (words.indexOf(w) >= 0 || words.indexOf(bare) >= 0) return i;
+      }
+      return -1;
+    }
+    function negated(i) {
+      if (i < 0) return false;
+      var p1 = tk[i - 1] || '', p2 = tk[i - 2] || '';
+      return ['بدون', 'بلا', 'غير'].indexOf(p1) >= 0 || ['بدون', 'بلا'].indexOf(p2) >= 0;
+    }
+    function flag(words) {
+      var i = at(words);
+      if (i < 0) return null;
+      return !negated(i);
+    }
+    var kind = briefKind(raw);
+    var spec = { kind: kind };
+    var DUAL = { 'حمامتين': 'baths', 'حمامين': 'baths', 'اوضتين': 'beds', 'غرفتين': 'beds',
+                 'دورين': 'floors', 'كاميرتين': 'cams', 'كامرتين': 'cams', 'مكتبين': 'offices' };
+    var dual = {};
+    tk.forEach(function (w) { var b = strip(w); if (DUAL[b]) dual[DUAL[b]] = 2; });
+    var iAud = at(['جمهور', 'متفرج', 'متفرجين', 'مشاهد', 'مشاهدين', 'حضور', 'مقاعد', 'مقعد', 'سعه']);
+    spec.audience = iAud >= 0 ? (bestNum(tk, nums, ['جمهور', 'متفرج', 'متفرجين', 'مشاهد', 'مشاهدين', 'حضور', 'مقاعد', 'مقعد', 'سعه'], 3) || briefNear(nums, iAud, 3)) : null;
+    spec.beds = bestNum(tk, nums, ['اوض', 'اوضه', 'اوضتين', 'غرف', 'غرفه', 'غرفتين'], 2) || dual.beds || null;
+    spec.baths = bestNum(tk, nums, ['حمام', 'حمامات', 'حمامتين', 'حمامين', 'باثروم'], 2) || dual.baths || null;
+    spec.cams = bestNum(tk, nums, ['كاميرا', 'كاميرات', 'كاميره', 'كاميرتين'], 2) || dual.cams || null;
+    spec.floors = bestNum(tk, nums, ['دور', 'ادوار', 'طوابق', 'طابق', 'دورين'], 2) || dual.floors || null;
+    spec.offices = bestNum(tk, nums, ['مكاتب', 'مكتب', 'مكتبين'], 2) || dual.offices || null;
+    spec.meeting = flag(['اجتماعات', 'اجتماع', 'كونفرنس']);
+    spec.reception = flag(['استقبال', 'ريسبشن']);
+    spec.kitchen = flag(['مطبخ']);
+    spec.living = flag(['صاله', 'معيشه', 'انتريه', 'ريسبشن']);
+    spec.dining = flag(['سفره', 'دايننج', 'طعام']);
+    spec.makeup = flag(['مكياج', 'تجميل']);
+    spec.green = flag(['استراحه', 'جرين', 'راحه']);
+    spec.desk = flag(['تقديم', 'منصه', 'مسرح', 'ديسك']);
+    spec.guests = flag(['ضيوف', 'ضيف']);
+    var EXTRAS = [
+      { re: /شاش|سكرين/, k: 'screen', n: 'شاشة' },
+      { re: /مايك|ميكروفون/, k: 'mic', n: 'مايك' },
+      { re: /ترابيز|طرابيز|طاول/, k: 't_round', n: 'ترابيزة' },
+      { re: /كنب/, k: 'sofa3', n: 'كنبة' },
+      { re: /تكييف/, k: 'ac', n: 'تكييف' },
+      { re: /نبات/, k: 'plant_l', n: 'نبات' },
+      { re: /سجاد|سجاده/, k: 'rug', n: 'سجادة' },
+      { re: /ثلاجه/, k: 'fridge', n: 'ثلاجة' },
+      { re: /اضاء|كشاف|سبوت/, k: 'light_stand', n: 'إضاءة' }
+    ];
+    spec.extras = [];
+    EXTRAS.forEach(function (e) { if (e.re.test(raw)) spec.extras.push({ k: e.k, n: e.n }); });
+    return spec;
+  }
+
+  var KIND_LABEL = { flat: 'شقة', studio: 'استوديو سكن', tvstudio: 'استوديو تلفزيوني',
+                     living: 'صالة وريسبشن', office: 'مكتب / شركة', villa: 'فيلا', tower: 'عمارة' };
+
+  function applyBrief() {
+    var el = $('gen-brief'), out = $('brief-read');
+    if (!el) return null;
+    var text = (el.value || '').trim();
+    if (!text) { if (out) out.hidden = true; return null; }
+    var spec = parseBrief(text);
+    if (!spec) { if (out) out.hidden = true; return null; }
+    lastBrief = spec;
+    var found = [], assumed = [];
+
+    if (spec.kind) { gen.kind = spec.kind; found.push(KIND_LABEL[spec.kind]); }
+    else { found.push(KIND_LABEL[gen.kind]); assumed.push('مكانش واضح نوع المكان → افترضت ' + KIND_LABEL[gen.kind]); }
+
+    if (gen.kind === 'tvstudio') {
+      if (spec.audience) { gen.audience = Math.max(0, Math.min(300, spec.audience)); found.push('جمهور ' + gen.audience); }
+      else { gen.audience = 40; assumed.push('مفيش عدد جمهور → افترضت ٤٠'); found.push('جمهور ٤٠'); }
+      if (spec.cams) { gen.cams = Math.max(1, Math.min(3, spec.cams)); found.push(gen.cams + ' كاميرا'); }
+      else { gen.cams = 2; assumed.push('مفيش عدد كاميرات → افترضت ٢'); }
+      gen.desk = spec.desk === null ? true : spec.desk;
+      gen.makeup = spec.makeup === null ? true : spec.makeup;
+      gen.green = spec.green === null ? true : spec.green;
+      gen.guests = spec.guests === null ? true : spec.guests;
+      if (gen.desk) found.push('مكتب تقديم');
+      if (gen.makeup) found.push('مكياج');
+      if (gen.green) found.push('استراحة ضيوف');
+    } else if (gen.kind === 'office') {
+      if (spec.offices) { gen.offices = Math.max(1, Math.min(12, spec.offices)); found.push(gen.offices + ' مكاتب'); }
+      else { gen.offices = 3; assumed.push('مفيش عدد مكاتب → افترضت ٣'); }
+      gen.meeting = spec.meeting === null ? true : spec.meeting;
+      gen.reception = spec.reception === null ? true : spec.reception;
+      if (gen.meeting) found.push('قاعة اجتماعات');
+      if (gen.reception) found.push('استقبال');
+    } else if (gen.kind === 'flat' || gen.kind === 'villa' || gen.kind === 'tower') {
+      if (spec.beds) { gen.beds = Math.max(1, Math.min(6, spec.beds)); found.push(gen.beds + ' أوض نوم'); }
+      else { gen.beds = 3; assumed.push('مفيش عدد أوض → افترضت ٣'); }
+      if (spec.baths) { gen.baths = Math.max(1, Math.min(4, spec.baths)); found.push(gen.baths + ' حمام'); }
+      else { gen.baths = gen.beds > 2 ? 2 : 1; assumed.push('مفيش عدد حمامات → افترضت ' + gen.baths); }
+      gen.kitchen = spec.kitchen === null ? true : spec.kitchen;
+      gen.living = spec.living === null ? true : spec.living;
+      gen.dining = spec.dining === null ? false : spec.dining;
+      if (gen.kitchen) found.push('مطبخ');
+      if (gen.living) found.push('صالة');
+      if (gen.dining) found.push('سفرة');
+      if (gen.kind === 'villa' || gen.kind === 'tower') {
+        if (spec.floors) { gen.floors = Math.max(2, Math.min(6, spec.floors)); found.push(gen.floors + ' أدوار'); }
+        else { gen.floors = 2; assumed.push('مفيش عدد أدوار → افترضت ٢'); }
+      }
+    } else if (gen.kind === 'studio' || gen.kind === 'living') {
+      found.push('من غير أوض نوم');
+    }
+
+    renderGen();
+    if (out) {
+      out.innerHTML = '';
+      var b = document.createElement('b');
+      b.textContent = 'فهمت: ';
+      out.appendChild(b);
+      out.appendChild(document.createTextNode(found.join(' · ')));
+      if (assumed.length) {
+        var sp = document.createElement('span');
+        sp.className = 'brief-assume';
+        sp.textContent = 'افترضت: ' + assumed.join(' · ');
+        out.appendChild(sp);
+      }
+      out.hidden = false;
+    }
+    return spec;
+  }
+  function at_has(spec, k) { return spec && spec[k] === true; }
+
   var GEN_KINDS = [
     { k: 'flat',   n: 'شقة' },
     { k: 'studio', n: 'استوديو سكن' },
@@ -2373,7 +2568,7 @@
   ];
   var gen = { kind: 'flat', beds: 3, baths: 1, kitchen: true, living: true, dining: false,
               offices: 3, meeting: true, reception: true, floors: 2,
-              cams: 2, desk: true, guests: true, makeup: true, green: true };
+              cams: 2, desk: true, guests: true, makeup: true, green: true, audience: 40 };
 
   function openGen() { renderGen(); $('gen-backdrop').hidden = false; $('gen-sheet').hidden = false; }
   function closeGen() { $('gen-backdrop').hidden = true; $('gen-sheet').hidden = true; }
@@ -2391,7 +2586,7 @@
     });
     var box = $('gen-fields');
     box.innerHTML = '';
-    function stepper(label, key, min, max) {
+    function stepper(label, key, min, max, step) {
       var row = document.createElement('div');
       row.className = 'gen-row';
       var sp = document.createElement('span');
@@ -2401,8 +2596,9 @@
       var minus = document.createElement('button'); minus.type = 'button'; minus.textContent = '−';
       var val = document.createElement('b'); val.textContent = gen[key];
       var plus = document.createElement('button'); plus.type = 'button'; plus.textContent = '+';
-      minus.addEventListener('click', function () { if (gen[key] > min) { gen[key]--; renderGen(); } });
-      plus.addEventListener('click', function () { if (gen[key] < max) { gen[key]++; renderGen(); } });
+      var stp = step || 1;
+      minus.addEventListener('click', function () { if (gen[key] > min) { gen[key] = Math.max(min, gen[key] - stp); renderGen(); } });
+      plus.addEventListener('click', function () { if (gen[key] < max) { gen[key] = Math.min(max, gen[key] + stp); renderGen(); } });
       st.appendChild(minus); st.appendChild(val); st.appendChild(plus);
       row.appendChild(sp); row.appendChild(st);
       box.appendChild(row);
@@ -2432,6 +2628,7 @@
       toggle('ريسبشن', 'reception');
     }
     if (gen.kind === 'tvstudio') {
+      stepper('عدد الجمهور', 'audience', 0, 200, 10);
       stepper('عدد الكاميرات', 'cams', 1, 3);
       toggle('مكتب تقديم', 'desk');
       toggle('ركن ضيوف', 'guests');
@@ -2440,7 +2637,7 @@
     }
     var note = 'هيتبني تصميم جديد ويستبدل اللي على اللوحة. تقدر تعدّل أي حاجة بعد كده بالإيد.';
     if (gen.kind === 'studio') note = 'استوديو واحد كبير: سرير + كنبة + مطبخ صغير + طاولة + دولاب.';
-    if (gen.kind === 'tvstudio') note = 'بلاتوه تصوير بخلفية سايكلوراما وكاميرات وإضاءة + غرفة كنترول منفصلة (وشاشات مراقبة)، ومعاها مكياج واستراحة ضيوف.';
+    if (gen.kind === 'tvstudio') note = 'بلاتوه تصوير بخلفية سايكلوراما وكاميرات وإضاءة + غرفة كنترول منفصلة، ومعاها مكياج واستراحة ضيوف. الجمهور بيتقعد في صفوف قدام مكتب التقديم بممر في النص.';
     if (gen.kind === 'living') note = 'صالة كبيرة + ريسيبشن منفصل، الاتنين مفروشين.';
     if (gen.kind === 'office') note = 'مكاتب فردية + حمام، ولو مفعّل: استقبال وقاعة اجتماعات.';
     if (gen.kind === 'tower') note = 'نفس الدور متكرر على كل الأدوار (زي العمارة).';
@@ -2469,6 +2666,89 @@
     r.items.push(it);
     return it;
   }
+
+  /* --- قايمة متطلبات كل نوع أوضة + ضمان إنها كلها موجودة --- */
+  var ROOM_KIT = {
+    bed:      [{ any: ['bed180', 'bed160', 'bed100'], n: 1 }, { any: ['ward3', 'ward2'], n: 1 }, { k: 'night', n: 2 }, { k: 'rug', n: 1 }],
+    living:   [{ any: ['sofa3', 'sofa2', 'corner'], n: 1 }, { k: 'coffee', n: 1 }, { k: 'tv', n: 1 }, { k: 'rug', n: 1 }],
+    living2:  [{ any: ['sofa3', 'sofa2'], n: 1 }, { k: 'coffee', n: 1 }, { k: 'tv', n: 1 }],
+    kitchen:  [{ k: 'counter', n: 1 }, { k: 'stove', n: 1 }, { any: ['sink', 'ksink'], n: 1 }, { k: 'fridge', n: 1 }],
+    bath:     [{ k: 'wc', n: 1 }, { k: 'basin', n: 1 }, { any: ['shower', 'bath'], n: 1 }],
+    dining:   [{ any: ['dtable6', 'dtable4'], n: 1 }, { k: 'dchair', n: 4 }],
+    office:   [{ any: ['desk', 'desksmall'], n: 1 }, { k: 'deskchair', n: 1 }, { k: 'files', n: 1 }, { any: ['bookcase', 'shelf'], n: 1 }],
+    meeting:  [{ k: 'meeting', n: 1 }, { any: ['deskchair', 'ch_office'], n: 4 }],
+    reception:[{ k: 'reception', n: 1 }, { any: ['lobby', 'sofa2'], n: 1 }],
+    studio:   [{ any: ['bed160', 'bed100'], n: 1 }, { any: ['sofa2', 'sofa_bed'], n: 1 }, { any: ['kunit', 'counter'], n: 1 }, { any: ['ward2', 'ward3'], n: 1 }],
+    tvstage:  [{ k: 'cyclo', n: 1 }, { any: ['tvdesk', 'desk'], n: 1 }, { any: ['deskchair', 'ch_office'], n: 2 }, { k: 'screen', n: 2 }, { k: 'mic', n: 2 }, { k: 'camera', n: 2 }, { k: 'light_stand', n: 2 }, { any: ['t_round', 'coffee'], n: 1 }],
+    control:  [{ k: 'monitors', n: 1 }, { any: ['mixer', 'desk'], n: 1 }, { any: ['deskchair', 'ch_office'], n: 2 }, { any: ['cabinet', 'files'], n: 1 }],
+    makeup:   [{ k: 'dresser', n: 1 }, { k: 'mirror', n: 1 }, { any: ['ward2', 'ward3'], n: 1 }, { k: 'basin', n: 1 }],
+    green:    [{ any: ['sofa2', 'sofa3'], n: 1 }, { k: 'coffee', n: 1 }, { k: 'tv', n: 1 }, { any: ['plant_l', 'plant_s'], n: 1 }]
+  };
+  var EXTRA_ROOM = {
+    screen: ['tvstage', 'control'], mic: ['tvstage'], light_stand: ['tvstage'], camera: ['tvstage'],
+    ac: ['living', 'living2', 'bed', 'tvstage', 'office'], fridge: ['kitchen'],
+    sofa3: ['living', 'living2', 'green'], t_round: ['living', 'tvstage', 'green'],
+    plant_l: ['living', 'green', 'reception'], rug: ['living', 'bed'],
+    bookcase: ['office', 'living']
+  };
+
+  function countKey(r, k) { var n = 0; r.items.forEach(function (it) { if (it.k === k) n++; }); return n; }
+  function edgeDist(r, x, y, w, h) { return Math.min(x, y, r.w - x - w, r.h - y - h); }
+  function autoPlace(r, key) {
+    var f = BY_KEY[key];
+    if (!f) return null;
+    var w = f.w, h = f.h, best = null;
+    for (var y = 0; y + h <= r.h; y += 10) {
+      for (var x = 0; x + w <= r.w; x += 10) {
+        if (!genFits(r, x, y, w, h)) continue;
+        var d = edgeDist(r, x, y, w, h);
+        if (!best || d < best.d) best = { x: x, y: y, d: d };
+      }
+    }
+    if (!best) return null;
+    return genPut(r, key, best.x, best.y, 0, w, h);
+  }
+  function ensureKit(r) {
+    var kit = ROOM_KIT[r.kind];
+    if (!kit) return;
+    var added = 0, missing = [];
+    kit.forEach(function (entry) {
+      var keys = entry.any || [entry.k];
+      var need = entry.n || 1;
+      var have = 0;
+      keys.forEach(function (k) { have += countKey(r, k); });
+      for (var i = have; i < need; i++) {
+        var ok = false;
+        for (var j = 0; j < keys.length && !ok; j++) if (autoPlace(r, keys[j])) ok = true;
+        if (ok) added++; else missing.push((BY_KEY[keys[0]] || {}).n || keys[0]);
+      }
+    });
+    r.kitAdded = added;
+    r.kitMissing = missing;
+  }
+  function placeExtras(extras, floors) {
+    if (!extras || !extras.length) return [];
+    var placed = [];
+    extras.forEach(function (ex) {
+      var target = null, wants = EXTRA_ROOM[ex.k] || [];
+      for (var i = 0; i < floors.length && !target; i++) {
+        for (var j = 0; j < floors[i].rooms.length; j++) {
+          var r = floors[i].rooms[j];
+          if (wants.indexOf(r.kind) >= 0) { target = r; break; }
+        }
+      }
+      if (!target) {
+        floors.forEach(function (fl) {
+          fl.rooms.forEach(function (r) { if (!target || r.w * r.h > target.w * target.h) target = r; });
+        });
+      }
+      if (!target) return;
+      if (countKey(target, ex.k) > 0) return;
+      if (autoPlace(target, ex.k)) placed.push(ex.n);
+    });
+    return placed;
+  }
+
   function genLayout(rooms) {
     var CORR = 150;                       // عرض الطرقة (سم)
     var own = [], rest = [];
@@ -2634,36 +2914,73 @@
   }
   /* --- استوديو تلفزيوني --- */
   function furnishTvStage(r) {
+    var seats = r.aud || 0;
     // خلفية السايكلوراما على الحيطة العليا
-    var cw = Math.min(500, Math.max(200, r.w - 80));
-    genPut(r, 'cyclo', (r.w - cw) / 2, 0, 0, cw, 30);
-    // مكتب التقديم في النص قصاد الكاميرا
+    var cwid = Math.min(500, Math.max(200, r.w - 80));
+    genPut(r, 'cyclo', (r.w - cwid) / 2, 0, 0, cwid, 30);
+    // مكتب التقديم — المذيع وراه بيبص للجمهور
     var dW = 180, dH = 70;
-    var dx = (r.w - dW) / 2, dy = Math.round(r.h * .42);
+    var dx = (r.w - dW) / 2;
+    var dy = seats ? 110 : Math.round(r.h * .42);
     var desk = gen.desk ? genPut(r, 'tvdesk', dx, dy, 0, dW, dH) : null;
     if (desk) {
-      genPut(r, 'deskchair', desk.x + 25, desk.y - 62, 0, 60, 60);
-      genPut(r, 'deskchair', desk.x + 95, desk.y - 62, 0, 60, 60);
+      genPut(r, 'deskchair', desk.x + 25, desk.y - 58, 0, 60, 60);
+      genPut(r, 'deskchair', desk.x + 95, desk.y - 58, 0, 60, 60);
     }
     // ركن الضيوف جانب مكتب التقديم
     if (gen.guests) {
       if (desk) {
-        genPut(r, 'armchair', desk.x - 130, dy - 10, 0, 90, 85);
-        genPut(r, 'armchair', desk.x + dW + 40, dy - 10, 0, 90, 85);
+        genPut(r, 'armchair', desk.x - 120, dy, 90, 85, 90);
+        genPut(r, 'armchair', desk.x + dW + 35, dy, 270, 85, 90);
       } else {
         genPut(r, 'sofa2', (r.w - 160) / 2, dy, 0);
       }
     }
-    // الكاميرات على الحيطة المقابلة
-    var n = Math.max(1, gen.cams || 2);
-    var cy = r.h - 90;
-    for (var i = 0; i < n; i++) {
-      var cx = Math.round(r.w * (i + 1) / (n + 1) - 35);
-      genPut(r, 'camera', cx, cy, 0, 70, 70);
+    // شاشات العرض على الحيطة العليا على جنب السايكلوراما
+    genPut(r, 'screen', 15, 36, 0, 120, 22);
+    genPut(r, 'screen', r.w - 135, 36, 0, 120, 22);
+    // مايكات على جنب مكتب التقديم
+    if (desk) {
+      genPut(r, 'mic', desk.x - 52, desk.y + 8, 0, 45, 45);
+      genPut(r, 'mic', desk.x + dW + 8, desk.y + 8, 0, 45, 45);
     }
-    // كشافات الإضاءة على الجانبين
-    [[20, 110], [r.w - 80, 110], [20, r.h - 150], [r.w - 80, r.h - 150]].forEach(function (p) {
-      genPut(r, 'light_stand', p[0], p[1], 0, 60, 60);
+    // ترابيزة قدّام الضيوف
+    if (gen.guests) genPut(r, 't_round', Math.round((r.w - 80) / 2), dy + 118, 0, 80, 80);
+    // صفوف الجمهور قدام المنصة، ممر في النص وممرات على الجنبين
+    if (seats > 0) {
+      var rows = Math.max(1, r.audRows || 1);
+      var perBlock = Math.ceil(Math.ceil(seats / rows) / 2);
+      var blockW = perBlock * 55;
+      var leftX = 70, rightX = r.w - 70 - blockW;
+      var y0 = 260;
+      var placed = 0, row, s;
+      for (row = 0; row < rows && placed < seats; row++) {
+        var y = y0 + row * 90;
+        for (s = 0; s < perBlock && placed < seats; s++) {
+          if (genPut(r, 'ch_plastic', leftX + s * 55, y, 180, 45, 45)) placed++;
+        }
+        for (s = 0; s < perBlock && placed < seats; s++) {
+          if (genPut(r, 'ch_plastic', rightX + s * 55, y, 180, 45, 45)) placed++;
+        }
+      }
+      r.audPlaced = placed;
+    }
+    // الكاميرات
+    var n = Math.max(1, gen.cams || 2);
+    if (seats > 0) {
+      genPut(r, 'camera', 25, dy - 60, 0, 70, 70);
+      genPut(r, 'camera', r.w - 95, dy - 60, 0, 70, 70);
+      if (n > 2) genPut(r, 'camera', Math.round(r.w / 2) - 35, r.h - 90, 0, 70, 70);
+    } else {
+      var cy = r.h - 90;
+      for (var i = 0; i < n; i++) {
+        var cx = Math.round(r.w * (i + 1) / (n + 1) - 35);
+        genPut(r, 'camera', cx, cy, 0, 70, 70);
+      }
+    }
+    // كشافات الإضاءة جنب المنصة
+    [[15, 30], [r.w - 75, 30], [15, 190], [r.w - 75, 190]].forEach(function (pt) {
+      genPut(r, 'light_stand', pt[0], pt[1], 0, 60, 60);
     });
   }
   function furnishControl(r) {
@@ -2711,6 +3028,26 @@
     else if (r.kind === 'green') furnishGreen(r);
   }
 
+  function tvStageSize(seats) {
+    if (!seats) return { w: 1000, h: 700, rows: 0, cols: 0 };
+    var best = null, start = Math.max(3, Math.ceil(seats / 12));
+    for (var rows = start; rows <= 14; rows++) {
+      var perRow = Math.ceil(seats / rows);
+      var perBlock = Math.ceil(perRow / 2);
+      if (perBlock > 6) continue;
+      var W = 140 + 90 + 2 * perBlock * 55;
+      var H = 250 + rows * 90 + 90;
+      if (W < 700 || W > 1800 || H < 700 || H > 2400) continue;
+      var score = Math.abs(W / H - 1.2);
+      if (!best || score < best.score) best = { w: W, h: H, rows: rows, cols: perRow, score: score };
+    }
+    if (!best) {
+      var r2 = Math.max(3, Math.ceil(seats / 12)), pr = Math.ceil(seats / r2), pb = Math.ceil(pr / 2);
+      best = { w: 140 + 90 + 2 * pb * 55, h: 250 + r2 * 90 + 90, rows: r2, cols: pr };
+    }
+    return best;
+  }
+
   function genFlatRooms(o) {
     var rooms = [];
     if (o.living) rooms.push(roomSpec('صالة', 'living', 5.2, 4.4));
@@ -2730,8 +3067,12 @@
     if (kind === 'studio') {
       floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: [roomSpec('استوديو', 'studio', 6, 4.6)] });
     } else if (kind === 'tvstudio') {
-      var stage = roomSpec('بلاتوه التصوير', 'tvstage', 10, 7);
+      var sz = tvStageSize(gen.audience || 0);
+      var stage = roomSpec('بلاتوه التصوير', 'tvstage', sz.w / 100, sz.h / 100);
       stage.ownRow = true;
+      stage.aud = Math.max(0, gen.audience || 0);
+      stage.audRows = sz.rows;
+      stage.audCols = sz.cols;
       rooms = [stage];
       rooms.push(roomSpec('غرفة الكنترول', 'control', 4.6, 3.6));
       if (gen.makeup) rooms.push(roomSpec('غرفة المكياج', 'makeup', 3.4, 2.8));
@@ -2782,7 +3123,9 @@
     floors.forEach(function (fl) {
       genLayout(fl.rooms);
       fl.rooms.forEach(function (r) { furnishByKind(r); });
+      fl.rooms.forEach(function (r) { ensureKit(r); });
     });
+    lastExtrasPlaced = placeExtras(lastBrief && lastBrief.extras, floors);
     return floors;
   }
 
@@ -2798,9 +3141,18 @@
     renderFloors();
     drawPlan();
     save();
-    var items = 0;
-    floors.forEach(function (fl) { fl.rooms.forEach(function (r) { items += r.items.length; }); });
-    toast('التصميم جاهز: ' + floors.length + ' دور · ' + items + ' قطعة');
+    var items = 0, missing = [];
+    floors.forEach(function (fl) {
+      fl.rooms.forEach(function (r) {
+        items += r.items.length;
+        (r.kitMissing || []).forEach(function (m) { missing.push(r.name + ': ' + m); });
+      });
+    });
+    var msg = 'التصميم جاهز: ' + floors.length + ' دور · ' + items + ' قطعة';
+    if (lastExtrasPlaced.length) msg += ' · ضفت: ' + lastExtrasPlaced.join('، ');
+    if (missing.length) msg += ' · ناقص مكان: ' + missing.slice(0, 3).join('، ');
+    else msg += ' · كل المتطلبات موجودة';
+    toast(msg);
   }
 
   /* ---------------- الأوض ---------------- */
@@ -3151,9 +3503,25 @@
     g.strokeStyle = '#e3e0d8'; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(70, 244); g.lineTo(PL.w - 70, 244); g.stroke();
     drawFlat(g, { x: 70, y: 264, w: PL.w - 140, h: PL.h - 264 - 110 });
+    if (!acctPro()) watermark(g, PL);
     footer(g, PL, pageNo, totalPages);
     state.rooms = prev;
     return { c: p.c, w: 841.89, h: 595.28, pw: PL.w, ph: PL.h };
+  }
+
+  function watermark(g, size) {
+    g.save();
+    g.globalAlpha = .12;
+    g.fillStyle = '#1f6f4a';
+    g.textAlign = 'center';
+    g.direction = 'rtl';
+    g.translate(size.w / 2, size.h / 2 + 20);
+    g.rotate(-Math.PI / 6);
+    g.font = '700 74px "Segoe UI",Tahoma,sans-serif';
+    g.fillText('ahmod — نسخة مجانية', 0, 0);
+    g.font = '700 30px "Segoe UI",Tahoma,sans-serif';
+    g.fillText('الاشتراك بيشيل العلامة دي', 0, 62);
+    g.restore();
   }
 
   function grandArea() {
@@ -3424,7 +3792,15 @@
   $('library-search').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
   $('btn-gen').addEventListener('click', openGen);  $('btn-close-gen').addEventListener('click', closeGen);
   $('gen-backdrop').addEventListener('click', closeGen);
-  $('btn-gen-run').addEventListener('click', runGenerate);
+  $('btn-gen-run').addEventListener('click', function () {
+    if (!acctPro()) { closeGen(); showPay(); return; }
+    applyBrief(); runGenerate();
+  });
+  var briefTimer = null;
+  $('gen-brief').addEventListener('input', function () {
+    clearTimeout(briefTimer);
+    briefTimer = setTimeout(function () { applyBrief(); }, 250);
+  });
   $('btn-export').addEventListener('click', exportPdf);
   $('btn-projects').addEventListener('click', openProjects);
   $('btn-close-projects').addEventListener('click', closeProjects);
@@ -3444,14 +3820,15 @@
   $('bp-file').addEventListener('change', function () { bpLoadFile(this.files && this.files[0]); });
   $('bp-width').addEventListener('input', function () { if (bp.cells) bpBuildRooms(); });
   $('bp-run').addEventListener('click', bpCreate);
-  $('btn-limit-ok').addEventListener('click', closeLimit);
-  $('btn-limit-code').addEventListener('click', function () { closeLimit(); openCode(); });
+  $('btn-pay-ok').addEventListener('click', closePay);
+  $('btn-pay-login').addEventListener('click', function () { closePay(); openLogin(); });
+  $('btn-pay-code').addEventListener('click', function () { closePay(); openCode(); });
   $('btn-open-code').addEventListener('click', function () { closeProjects(); openCode(); });
   $('btn-close-code').addEventListener('click', closeCode);
   $('code-backdrop').addEventListener('click', closeCode);
   $('btn-code-apply').addEventListener('click', applyCode);
   $('code-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyCode(); } });
-  $('limit-backdrop').addEventListener('click', closeLimit);
+  $('pay-backdrop').addEventListener('click', closePay);
   $('btn-dialog-save').addEventListener('click', saveRoomDialog);
   $('btn-floor-save').addEventListener('click', saveFloorDialog);
   $('btn-floor-cancel').addEventListener('click', closeFloorDialog);

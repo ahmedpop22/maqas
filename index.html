@@ -168,18 +168,18 @@
   <button class="btn btn-ghost btn-block" id="btn-skip-login">كمّل من غير حساب (بيتحفظ على الجهاز)</button>
 </div>
 
-<!-- حد المشاريع -->
-<div class="dialog-backdrop" id="limit-backdrop" hidden></div>
-<div class="dialog" id="limit-dialog" hidden>
-  <h3>خلصت الـ3 مشاريع</h3>
-  <p class="limit-body">النسخة المجانية 3 مشاريع كحد أقصى، والعدّاد مش بيرجع لو مسحت مشروع.</p>
+<!-- ميزة الاشتراك -->
+<div class="dialog-backdrop" id="pay-backdrop" hidden></div>
+<div class="dialog" id="pay-dialog" hidden>
+  <h3>دي ميزة الاشتراك</h3>
+  <p class="limit-body">الرسم بإيدك مجاني وبلا حد: تضيف أوض بمقاساتها، توزعها بنفسك، وتحط عفش من المكتبة وتسحبه وتغيّر مقاسه. الاشتراك بيفتح الشغل التلقائي: «ولّد التصميم» و«اكتب المطلوب».</p>
   <div class="limit-box">
-    <b>لو عايز تكمل: 300 جنيه في الشهر</b>
-    <span>مشاريع بلا حد · PDF نضيف من غير علامة مائية · شعار مكتبك · حصر بالتكلفة</span>
+    <b>الاشتراك 300 جنيه في الشهر</b>
+    <span>توليد تلقائي بلا حد · PDF نضيف من غير علامة مائية · شعار مكتبك · حصر بالتكلفة</span>
   </div>
-  <p class="limit-small">الدفع هيتفعّل قريبًا، والاشتراك بيتفتح بكود.</p>
-  <button class="btn btn-outline btn-block" id="btn-limit-code">عندك كود؟ فعّله</button>
-  <button class="btn btn-primary btn-block" id="btn-limit-ok">تمام</button>
+  <button class="btn btn-outline btn-block" id="btn-pay-login">سجّل دخول الأول</button>
+  <button class="btn btn-outline btn-block" id="btn-pay-code">عندك كود؟ فعّله</button>
+  <button class="btn btn-primary btn-block" id="btn-pay-ok">تمام</button>
 </div>
 
 <!-- نافذة الأوضة -->
@@ -216,6 +216,11 @@
     <button class="icon-btn" id="btn-close-gen" aria-label="قفل">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
+  </div>
+  <div class="brief-box">
+    <label class="field-label" for="gen-brief">اكتب المطلوب بالعربي (اختياري)</label>
+    <textarea id="gen-brief" class="text-input brief-input" rows="2" placeholder="مثال: استوديو توك شو فيه جمهور ٥٠ ومكتب تقديم وغرفة مكياج"></textarea>
+    <p class="brief-read" id="brief-read" hidden></p>
   </div>
   <div class="chips" id="gen-kinds"></div>
   <div class="gen-fields" id="gen-fields"></div>
