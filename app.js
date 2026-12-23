@@ -382,6 +382,13 @@
     return t + '…';
   }
 
+  function isRug(it) { return ((LIB_BY_KEY[it.k] || {}).shape === 'rug'); }
+  function drawOrder(items) {
+    var rugs = [], rest = [];
+    items.forEach(function (it) { (isRug(it) ? rugs : rest).push(it); });
+    return rugs.concat(rest);
+  }
+
   function drawPlan() {
     var r = currentRoom();
     if (!r) return;
@@ -420,8 +427,8 @@
     ctx.fillStyle = '#fdfcf8';
     ctx.fillRect(X, Y, W, H);
 
-    // العفش
-    r.items.forEach(function (it) { drawItem(it, it === ui.selected); });
+    // العفش (السجادة الأول عشان متغطيش حاجة)
+    drawOrder(r.items).forEach(function (it) { drawItem(it, it === ui.selected); });
 
     // مقاسات الأوضة
     drawRoomDims(r, X, Y, W, H, wallPx);
@@ -490,8 +497,9 @@
   function hitTest(wx, wy) {
     var r = currentRoom();
     if (!r) return null;
-    for (var i = r.items.length - 1; i >= 0; i--) {
-      var it = r.items[i];
+    var list = drawOrder(r.items);
+    for (var i = list.length - 1; i >= 0; i--) {
+      var it = list[i];
       if (wx >= it.x && wx <= it.x + it.w && wy >= it.y && wy <= it.y + it.h) return it;
     }
     return null;
@@ -840,7 +848,7 @@
     g.fillRect(X, Y, W, H);
 
     var fsF = Math.max(10, Math.min(26, s * 9));
-    r.items.forEach(function (it) { paintItem(g, it, false, s, ox, oy, fsF); });
+    drawOrder(r.items).forEach(function (it) { paintItem(g, it, false, s, ox, oy, fsF); });
 
     // مقاسات الأوضة
     var fs = Math.max(14, Math.min(30, s * 15));
