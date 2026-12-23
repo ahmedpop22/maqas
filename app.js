@@ -953,13 +953,20 @@
     var proto = BY_KEY['ch_dine'];
     var cw = proto.w, chh = proto.h;
     var gap = 3;
-    var long = count >= 6 ? 2 : Math.max(1, Math.floor(count / 2));
-    var short = count >= 6 ? Math.max(1, Math.round((count - 4) / 2)) : 0;
+    var maxLong = Math.max(1, Math.floor((it.w - 10) / (cw + 8)));
+    var maxShort = Math.max(0, Math.floor((it.h - 10) / (chh + 8)));
+    var long = Math.min(count >= 6 ? 2 : Math.max(1, Math.ceil(count / 2)), maxLong);
+    var short = Math.min(count >= 6 ? Math.max(1, Math.round((count - 4) / 2)) : 0, maxShort);
     var made = 0, skipped = 0;
 
     function put(cx, cy, rot) {
       var x = Math.round(cx - cw / 2), y = Math.round(cy - chh / 2);
       if (x < 0 || y < 0 || x + cw > r.w || y + chh > r.h) { skipped++; return; }
+      for (var q = 0; q < r.items.length; q++) {
+        var o = r.items[q];
+        if (o.id === it.id) continue;
+        if (x < o.x + o.w - 1 && x + cw > o.x + 1 && y < o.y + o.h - 1 && y + chh > o.y + 1) { skipped++; return; }
+      }
       r.items.push({ id: uid('i'), k: proto.k, name: proto.n, x: x, y: y, w: cw, h: chh, rot: rot });
       made++;
     }
@@ -1342,17 +1349,38 @@
     genPut(r, 'lobby', (r.w - 180) / 2, r.h - 85, 180) || genPut(r, 'lobby', 0, (r.h - 85) / 2, 270);
     genPut(r, 'printer', r.w - 60, 0, 0);
   }
+  function furnishReceptionLiving(r) {
+    genPut(r, 'rug', (r.w - 200) / 2, (r.h - 150) / 2, 0);
+    var a = genPut(r, 'sofa3', (r.w - 220) / 2, 0, 0);
+    if (!a) genPut(r, 'sofa2', (r.w - 160) / 2, 0, 0);
+    genPut(r, 'sofa2', (r.w - 160) / 2, r.h - 90, 180);
+    genPut(r, 'coffee', (r.w - 100) / 2, (r.h - 60) / 2, 0);
+    genPut(r, 'side', 0, (r.h - 45) / 2, 270);
+    genPut(r, 'side', r.w - 45, (r.h - 45) / 2, 90);
+    genPut(r, 'armchair', 0, 0, 0);
+  }
+
   function furnishStudio(r) {
-    genPut(r, 'bed160', 0, 0, 0, 160, 200);
-    genPut(r, 'ward2', r.w - 120, 0, 0);
-    genPut(r, 'sofa2', r.w - 160, r.h - 90, 180);
-    genPut(r, 'coffee', r.w - 160, r.h - 200, 0);
-    genPut(r, 'kunit', 0, r.h - 60, 0);
-    genPut(r, 'sink', 60, r.h - 60, 0);
+    // ركن النوم
+    var bed = genPut(r, 'bed160', 0, 0, 0, 160, 200);
+    if (bed) genPut(r, 'night', bed.x + bed.w, 0, 0);
+    // دولاب صغير
+    genPut(r, 'ward2', r.w - 120, 0, 0) || genPut(r, 'ward2', r.w - 120, r.h - 60, 180);
+    // ركن الجلوس: كنبة صغيرة + طاولة قصادها
+    var sofa = genPut(r, 'sofa2', r.w - 160, r.h - 90, 180) || genPut(r, 'sofa2', r.w - 160, 0, 0);
+    if (sofa) genPut(r, 'coffee', sofa.x + 30, sofa.y - 70, 0);
+    // مطبخ صغير على حيطة واحدة: رخامة + حوض + بوتاجاز، والثلاجة في الركن
+    var kx = 0;
+    ['counter', 'sink', 'stove'].forEach(function (k) {
+      var f = BY_KEY[k];
+      if (kx + f.w <= r.w - 80 && genPut(r, k, kx, r.h - 60, 180)) kx += f.w;
+    });
+    genPut(r, 'fridge', r.w - 70, r.h - 70, 180);
   }
   function furnishByKind(r) {
     if (r.kind === 'bed') furnishBedroom(r, r.name.indexOf('رئيسية') >= 0);
     else if (r.kind === 'living') furnishLiving(r);
+    else if (r.kind === 'living2') furnishReceptionLiving(r);
     else if (r.kind === 'kitchen') furnishKitchen(r);
     else if (r.kind === 'bath') furnishBath(r);
     else if (r.kind === 'dining') furnishDining(r);
@@ -1384,7 +1412,7 @@
     } else if (kind === 'living') {
       floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: [
         roomSpec('صالة', 'living', 6.2, 4.8),
-        roomSpec('ريسبشن', 'living', 4.8, 4.2)
+        roomSpec('ريسبشن', 'living2', 4.8, 4.2)
       ] });
     } else if (kind === 'office') {
       rooms = [];
@@ -1396,16 +1424,25 @@
     } else if (kind === 'flat') {
       floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: genFlatRooms(gen) });
     } else if (kind === 'villa') {
-      floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: genFlatRooms(gen) });
+      // الأرضي: معيشة ومطبخ واستقبال — من غير أوض نوم
+      var ground = [];
+      if (gen.living) ground.push(roomSpec('صالة', 'living', 5.2, 4.4));
+      if (gen.dining) ground.push(roomSpec('سفرة', 'dining', 3.8, 3.2));
+      if (gen.kitchen) ground.push(roomSpec('مطبخ', 'kitchen', 3.6, 2.8));
+      ground.push(roomSpec('حمام', 'bath', 2.4, 1.9));
+      ground.push(roomSpec('طرقة', 'hall', 3.2, 1.5));
+      floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: ground });
       var upper = Math.max(1, gen.floors - 1);
       var per = Math.ceil(gen.beds / upper);
+      var made = 0;
       for (f = 1; f < gen.floors; f++) {
         rooms = [];
         for (i = 0; i < per; i++) {
-          var idx = (f - 1) * per + i;
-          if (idx >= gen.beds) break;
-          rooms.push(roomSpec(idx === 0 ? 'أوضة النوم الرئيسية' : 'أوضة نوم ' + (idx + 1), 'bed', idx === 0 ? 4.6 : 4.0, 3.8));
+          if (made >= gen.beds) break;
+          rooms.push(roomSpec(made === 0 ? 'أوضة النوم الرئيسية' : 'أوضة نوم ' + (made + 1), 'bed', made === 0 ? 4.6 : 4.0, 3.8));
+          made++;
         }
+        if (!rooms.length) rooms.push(roomSpec('صالة', 'living', 4.4, 3.8));
         rooms.push(roomSpec('حمام', 'bath', 2.4, 1.9));
         rooms.push(roomSpec('طرقة', 'hall', 3.2, 1.5));
         floors.push({ id: uid('f'), name: FLOOR_NAMES[f] || ('دور ' + (f + 1)), rooms: rooms });
