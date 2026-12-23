@@ -130,6 +130,23 @@
   <div class="proj-list" id="proj-list"></div>
   <button class="btn btn-primary btn-block" id="btn-new-project">+ مشروع جديد</button>
   <p class="plan-price" id="plan-price"></p>
+  <button class="btn btn-ghost btn-block" id="btn-open-code" hidden>عندك كود اشتراك؟</button>
+</div>
+
+<!-- كود الاشتراك -->
+<div class="sheet-backdrop" id="code-backdrop" hidden></div>
+<div class="sheet" id="code-sheet" hidden>
+  <div class="sheet-handle"></div>
+  <div class="sheet-head">
+    <h3>كود الاشتراك</h3>
+    <button class="icon-btn" id="btn-close-code" aria-label="قفل">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <p class="bp-hint">اكتب الكود اللي معاك. الكود بيشتغل مرة واحدة وبيتفعّل على حسابك: مشاريع بلا حد، PDF نضيف من غير علامة مائية، شعار مكتبك، وحصر بالتكلفة.</p>
+  <input id="code-input" class="text-input" type="text" placeholder="AHM-XXXX-XXXX" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <p class="dialog-error" id="code-error" hidden></p>
+  <button class="btn btn-primary btn-block" id="btn-code-apply">فعّل الكود</button>
 </div>
 
 <!-- تسجيل الدخول -->
@@ -161,6 +178,7 @@
     <span>مشاريع بلا حد · PDF نضيف من غير علامة مائية · شعار مكتبك · حصر بالتكلفة</span>
   </div>
   <p class="limit-small">الدفع هيتفعّل قريبًا، والاشتراك بيتفتح بكود.</p>
+  <button class="btn btn-outline btn-block" id="btn-limit-code">عندك كود؟ فعّله</button>
   <button class="btn btn-primary btn-block" id="btn-limit-ok">تمام</button>
 </div>
 

@@ -96,6 +96,13 @@
       return row;
     });
   }
+  function redeemCode(code) {
+    if (!user) return Promise.resolve({ ok: false, reason: 'auth' });
+    return client.rpc('redeem_code', { p_code: code }).then(function (r) {
+      if (r.error) throw r.error;
+      return r.data || { ok: false, reason: 'unknown' };
+    });
+  }
   function deleteProject(id) {
     if (!user) return Promise.resolve(null);
     return client.from('projects').delete().eq('id', id).then(function (r) {
@@ -106,6 +113,7 @@
   window.Cloud = {
     enabled: enabled, init: init, user: currentUser, signUp: signUp, signIn: signIn, signOut: signOut,
     profile: profile, ensureProfile: ensureProfile, bumpUsed: bumpUsed,
-    listProjects: listProjects, saveProject: saveProject, deleteProject: deleteProject
+    listProjects: listProjects, saveProject: saveProject, deleteProject: deleteProject,
+    redeemCode: redeemCode
   };
 })();

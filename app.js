@@ -323,7 +323,7 @@
     var note = $('plan-note');
     note.innerHTML = '';
     var nb = document.createElement('b');
-    if (isPro()) {
+    if (acctPro()) {
       nb.textContent = 'اشتراك مفتوح — مشاريع بلا حد';
       note.appendChild(nb);
     } else {
@@ -393,9 +393,11 @@
         acc.appendChild(li);
       }
     }
+    var oc = $('btn-open-code');
+    if (oc) oc.hidden = !cloudReady();
     var price = $('plan-price');
-    price.textContent = isPro()
-      ? 'الاشتراك شغال على الجهاز ده.'
+    price.textContent = acctPro()
+      ? (acct.on ? 'اشتراكك مفعّل على حسابك — مشاريع بلا حد.' : 'الاشتراك شغال على الجهاز ده.')
       : 'النسخة المجانية: ' + FREE_LIMIT + ' مشاريع كحد أقصى. الاشتراك 300 جنيه في الشهر = مشاريع بلا حد + PDF نضيف + شعار المكتب + حصر بالتكلفة.';
   }
 
@@ -902,7 +904,7 @@
 
   function cloudReady() { return !!(window.Cloud && window.Cloud.enabled && window.Cloud.enabled()); }
   function acctUsed() { return acct.on ? acct.used : metaStore().used; }
-  function acctPro() { return acct.on ? (acct.plan === 'pro') : (metaStore().plan === 'pro'); }
+  function acctPro() { return acct.on ? (acct.plan === 'pro' || acct.plan === 'paid') : (metaStore().plan === 'pro'); }
 
   function openLogin() {
     if (!cloudReady()) { toast('الحساب مش متفعل على النسخة دي'); return; }
@@ -956,9 +958,12 @@
     return window.Cloud.listProjects().then(function (rows) {
       var s = projStore();
       if (!rows.length) {
-        // أول مرة: ارفع المشروع اللي على الجهاز
+        // أول مرة: ارفع المشروع اللي على الجهاز واعتبره أول مشروع على الحساب
         var cur = activeProject() || (s.list[0] || null);
-        if (cur) window.Cloud.saveProject(cur);
+        if (cur) {
+          window.Cloud.saveProject(cur);
+          return window.Cloud.bumpUsed().then(function (u) { if (typeof u === 'number') acct.used = u; });
+        }
         return;
       }
       s.list = rows.map(function (r) {
@@ -1018,7 +1023,53 @@
       }).then(function () { renderProjects(); }).catch(function () {});
     }).catch(function () {});
   }
-  function showLimit() {    $('limit-backdrop').hidden = false;
+  function openCode() {
+    $('code-error').hidden = true;
+    $('code-input').value = '';
+    $('code-backdrop').hidden = false;
+    $('code-sheet').hidden = false;
+    setTimeout(function () { try { $('code-input').focus(); } catch (e) {} }, 120);
+  }
+  function closeCode() {
+    $('code-backdrop').hidden = true;
+    $('code-sheet').hidden = true;
+  }
+  function codeErr(msg) {
+    var e = $('code-error');
+    e.textContent = msg;
+    e.hidden = false;
+  }
+  function applyCode() {
+    var code = ($('code-input').value || '').trim().toUpperCase();
+    if (!acct.on) { codeErr('سجّل دخول الأول عشان الكود يتحفظ على حسابك'); return; }
+    if (!window.Cloud || !window.Cloud.redeemCode) { codeErr('الحساب مش متفعل على النسخة دي'); return; }
+    if (code.replace(/[^A-Z0-9]/g, '').length < 6) { codeErr('اكتب الكود كامل زي ما هو مكتوب'); return; }
+    $('code-error').hidden = true;
+    $('btn-code-apply').disabled = true;
+    window.Cloud.redeemCode(code).then(function (r) {
+      $('btn-code-apply').disabled = false;
+      if (r && r.ok) {
+        acct.plan = 'paid';
+        closeCode();
+        closeLimit();
+        renderProjects();
+        toast('تم تفعيل الكود — بقى عندك مشاريع بلا حد');
+        return;
+      }
+      var reason = (r && r.reason) || '';
+      if (reason === 'used') codeErr('الكود ده مستخدم قبل كده');
+      else if (reason === 'not_found') codeErr('الكود غلط — راجع الحروف والأرقام');
+      else if (reason === 'auth') codeErr('سجّل دخول الأول عشان الكود يتحفظ على حسابك');
+      else codeErr('مش عارف أفعّل الكود دلوقتي — جرّب تاني');
+    }).catch(function () {
+      $('btn-code-apply').disabled = false;
+      codeErr('مفيش اتصال بالسيرفر — جرّب تاني');
+    });
+  }
+  function showLimit() {
+    var lc = $('btn-limit-code');
+    if (lc) lc.hidden = !cloudReady();
+    $('limit-backdrop').hidden = false;
     $('limit-dialog').hidden = false;
   }
   function closeLimit() {
@@ -3388,6 +3439,12 @@
   $('bp-width').addEventListener('input', function () { if (bp.cells) bpBuildRooms(); });
   $('bp-run').addEventListener('click', bpCreate);
   $('btn-limit-ok').addEventListener('click', closeLimit);
+  $('btn-limit-code').addEventListener('click', function () { closeLimit(); openCode(); });
+  $('btn-open-code').addEventListener('click', function () { closeProjects(); openCode(); });
+  $('btn-close-code').addEventListener('click', closeCode);
+  $('code-backdrop').addEventListener('click', closeCode);
+  $('btn-code-apply').addEventListener('click', applyCode);
+  $('code-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyCode(); } });
   $('limit-backdrop').addEventListener('click', closeLimit);
   $('btn-dialog-save').addEventListener('click', saveRoomDialog);
   $('btn-floor-save').addEventListener('click', saveFloorDialog);
