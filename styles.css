@@ -308,3 +308,28 @@ body.has-sel .mode-hint{display:none}
 .wall-tools .chip{background:#fff;border:1px solid var(--line);color:var(--ink-soft);padding:8px 14px;font-size:13px;border-radius:11px;font-weight:700}
 .wall-tools .chip.on{background:var(--accent-soft);color:var(--accent);border-color:#cbe0d4}
 #st-dialog .chip-row{margin-bottom:0}
+
+/* ---------- لينك الشير ---------- */
+body.view-mode{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
+body.view-mode header,
+body.view-mode .floors,
+body.view-mode .toolbar,
+body.view-mode .wall-tools,
+body.view-mode .stage-tools,
+body.view-mode .mode-hint,
+body.view-mode .selbar{display:none!important}
+body.view-mode .stage{border-radius:0;box-shadow:none;border:0}
+#view-bar{
+  position:fixed;bottom:0;right:0;left:0;z-index:40;
+  background:#fff;border-top:1px solid var(--line);
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:9px;
+  box-shadow:0 -8px 24px rgba(0,0,0,.07);
+}
+#view-bar .vb-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#view-bar .vb-name{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#view-bar .vb-made{font-size:11.5px;color:var(--ink-soft);white-space:nowrap}
+#view-bar .vb-made a{color:var(--accent);font-weight:700;text-decoration:none}
+#view-bar .vb-actions{display:flex;gap:8px}
+#view-bar .vb-actions .btn{flex:1;text-align:center;text-decoration:none;line-height:1.2;padding:12px 10px}
+#view-bar .vb-err{color:var(--danger);font-size:13px;margin:0;text-align:center}

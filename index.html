@@ -46,6 +46,9 @@
       <button class="tool-btn" id="btn-fit" aria-label="ملء الشاشة">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
       </button>
+      <button class="tool-btn" id="btn-share" aria-label="شير">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8.5 7.5L12 4l3.5 3.5"/><path d="M5 13v6a1 1 0 001 1h12a1 1 0 001-1v-6"/></svg>
+      </button>
     </div>
     <div class="mode-hint" id="mode-hint">اسحب العفش بإيدك. اضغط على الأوضة عشان تختارها.</div>
   </div>
@@ -220,6 +223,31 @@
     <button class="btn btn-primary" id="btn-st-save">حفظ</button>
   </div>
   <button class="btn btn-danger-ghost" id="btn-st-delete" hidden>حذف</button>
+</div>
+
+<!-- لينك الشير -->
+<div class="dialog-backdrop" id="share-backdrop" hidden></div>
+<div class="dialog" id="share-dialog" hidden>
+  <h3>لينك الشير</h3>
+  <p class="bp-hint">أي حد يفتح اللينك بيشوف المخطط بس — من غير حساب ومن غير أي بيانات عنك.</p>
+  <input id="share-link" class="text-input" type="text" readonly dir="ltr" style="font-size:13px">
+  <div class="dialog-actions">
+    <button class="btn btn-ghost" id="btn-share-copy">انسخ</button>
+    <button class="btn btn-primary" id="btn-share-close">تمام</button>
+  </div>
+</div>
+
+<!-- شريط العرض للينك المشترك -->
+<div id="view-bar" hidden>
+  <div class="vb-top">
+    <span class="vb-name" id="view-name">مخطط شقة</span>
+    <span class="vb-made">made with <a href="./">ahmod</a></span>
+  </div>
+  <div class="vb-actions">
+    <a class="btn btn-primary" id="view-make" href="./">اعمل زيك</a>
+    <a class="btn btn-outline" id="view-open" href="./">افتح في التطبيق</a>
+  </div>
+  <p class="vb-err" id="view-err" hidden>اللينك مش موجود أو اتشال.</p>
 </div>
 
 <!-- ميزة الاشتراك -->

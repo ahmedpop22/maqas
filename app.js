@@ -174,6 +174,10 @@
   /* ---------------- الحالة ---------------- */
   var KEY = 'ahmod.v2';
   var FLOOR_NAMES = ['الدور الأرضي', 'الدور الأول', 'الدور الثاني', 'الدور الثالث', 'الدور الرابع', 'الروف', 'البدروم'];
+  var qs = null;
+  try { qs = new URLSearchParams(location.search); } catch (e) { qs = null; }
+  var viewSlug = qs ? (qs.get('view') || '').trim().toLowerCase() : '';
+  var copySlug = qs ? (qs.get('copy') || '').trim().toLowerCase() : '';
   var state = load();
   var ui = { sel: null, mode: 'furn', cat: 'bed', q: '', zoom: 1, panX: 0, panY: 0, dragging: null, wallTool: 'wall' };
 
@@ -1012,6 +1016,80 @@
       toast('خرجت من الحساب — الشغل بقى على الجهاز');
     }).catch(function () {});
   }
+  /* ---------------- لينك الشير ---------------- */
+  function shareBase() {
+    var u = location.origin + location.pathname;
+    return u.replace(/[^/]*$/, '');
+  }
+  function openShare() {
+    if (!cloudReady()) { toast('الشير محتاج نت — جرّب تاني'); return; }
+    if (!state.rooms.length) { toast('ضيف أوضة الأول'); return; }
+    var btn = $('btn-share');
+    if (btn) btn.disabled = true;
+    syncProject();
+    window.Cloud.init().then(function () {
+      return window.Cloud.createShare(boardOf(), state.project || 'مخطط شقة');
+    }).then(function (r) {
+      if (btn) btn.disabled = false;
+      if (!r || !r.ok) { toast('مش عارف أعمل اللينك — جرّب تاني'); return; }
+      var url = shareBase() + '?view=' + r.slug;
+      $('share-link').value = url;
+      $('share-backdrop').hidden = false;
+      $('share-dialog').hidden = false;
+      copyText(url, 'اللينك اتنسخ');
+    }).catch(function () {
+      if (btn) btn.disabled = false;
+      toast('مش عارف أعمل اللينك — جرّب تاني');
+    });
+  }
+  function enterViewMode(slug) {
+    document.body.classList.add('view-mode');
+    ui.mode = 'none';
+    $('view-bar').hidden = false;
+    window.Cloud.init().then(function () {
+      return window.Cloud.getShare(slug);
+    }).then(function (d) {
+      if (!d || !d.ok) {
+        $('view-name').textContent = 'اللينك مش موجود';
+        $('view-err').hidden = false;
+        return;
+      }
+      var b = d.board || {};
+      applyBoard({
+        floors: (b.floors && b.floors.length) ? b.floors : [{ id: uid('f'), name: 'الدور الأرضي', rooms: [], walls: [], openings: [], columns: [] }],
+        active: (typeof b.active === 'number') ? b.active : 0,
+        project: d.project || b.project || ''
+      });
+      state.project = d.project || b.project || '';
+      $('view-name').textContent = state.project || 'مخطط شقة';
+      $('view-open').setAttribute('href', shareBase() + '?copy=' + slug);
+      $('view-make').setAttribute('href', shareBase());
+      resizeCanvas();
+      ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+      drawPlan();
+    }).catch(function () {
+      $('view-name').textContent = 'مش عارف أفتح اللينك';
+      $('view-err').hidden = false;
+    });
+  }
+  function importShared(slug) {
+    window.Cloud.init().then(function () {
+      return window.Cloud.getShare(slug);
+    }).then(function (d) {
+      if (!d || !d.ok) return;
+      var b = d.board || {};
+      if (!b.floors || !b.floors.length) return;
+      var s = projStore();
+      var np = { id: uid('p'), name: (d.project || 'مخطط مشترك') + '', board: { floors: b.floors, active: 0, project: d.project || '' }, created: Date.now(), savedAt: Date.now() };
+      s.list.push(np); s.activeId = np.id;
+      writeProj(s);
+      applyBoard(np.board);
+      $('project-name').value = state.project || '';
+      renderFloors(); resizeCanvas(); drawPlan();
+      toast('النسخة اتفتحت عندك — عدّل براحتك');
+    }).catch(function () {});
+  }
+
   /* عدّاد مجهول: معرّف عشوائي على الجهاز بس، مفيش أي بيانات شخصية */
   function deviceId() {
     try {
@@ -4473,6 +4551,17 @@
     toast('الأوضة اتشالت');
   });
 
+  if ($('btn-share')) $('btn-share').addEventListener('click', openShare);
+  if ($('btn-share-close')) $('btn-share-close').addEventListener('click', function () {
+    $('share-backdrop').hidden = true; $('share-dialog').hidden = true;
+  });
+  if ($('share-backdrop')) $('share-backdrop').addEventListener('click', function () {
+    $('share-backdrop').hidden = true; $('share-dialog').hidden = true;
+  });
+  if ($('btn-share-copy')) $('btn-share-copy').addEventListener('click', function () {
+    copyText($('share-link').value, 'اللينك اتنسخ');
+  });
+
   window.addEventListener('resize', function () { resizeCanvas(); drawPlan(); });
   window.addEventListener('orientationchange', function () { setTimeout(function () { resizeCanvas(); drawPlan(); }, 250); });
   ['in-name', 'in-w', 'in-h'].forEach(function (id) {
@@ -4480,9 +4569,16 @@
   });
 
   /* ---------------- البداية ---------------- */
+  if (viewSlug) {
+    enterViewMode(viewSlug);
+    trackVisit();
+    window.addEventListener('resize', function () { resizeCanvas(); drawPlan(); });
+    return;
+  }
   bootProjects();
   bootCloud();
   trackVisit();
+  if (copySlug) setTimeout(function () { importShared(copySlug); }, 400);
   window.addEventListener('pagehide', cloudFlush);
   document.addEventListener('visibilitychange', function () { if (document.hidden) cloudFlush(); });
   $('project-name').value = state.project || '';

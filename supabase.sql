@@ -440,3 +440,80 @@ end;
 $$;
 revoke all on function public.admin_stats() from public, anon;
 grant execute on function public.admin_stats() to authenticated;
+
+-- ===================== لينك شير لكل مشروع =====================
+create table if not exists public.shares (
+  slug text primary key,
+  board jsonb not null,
+  project text,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  views int not null default 0
+);
+alter table public.shares enable row level security;
+-- مفيش أي وصول مباشر للجدول: الدالتين بس هما اللي بيلمسوه
+revoke all on public.shares from anon, authenticated;
+
+create or replace function public.new_slug()
+returns text
+language sql
+volatile
+as $$
+  select string_agg(substr('abcdefghjkmnpqrstuvwxyz23456789',
+    1 + floor(random() * length('abcdefghjkmnpqrstuvwxyz23456789'))::int, 1), '')
+  from generate_series(1, 8);
+$$;
+
+create or replace function public.create_share(p_board jsonb, p_project text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_slug text;
+  v_try int := 0;
+begin
+  if p_board is null or jsonb_typeof(p_board) <> 'object' then
+    return jsonb_build_object('ok', false, 'reason', 'bad_board');
+  end if;
+  if length(p_board::text) > 300000 then
+    return jsonb_build_object('ok', false, 'reason', 'too_big');
+  end if;
+  loop
+    v_slug := public.new_slug();
+    exit when not exists (select 1 from public.shares where slug = v_slug);
+    v_try := v_try + 1;
+    if v_try > 20 then
+      return jsonb_build_object('ok', false, 'reason', 'gen_failed');
+    end if;
+  end loop;
+  insert into public.shares (slug, board, project, created_by)
+    values (v_slug, p_board, left(coalesce(p_project, ''), 60), auth.uid());
+  return jsonb_build_object('ok', true, 'slug', v_slug);
+end;
+$$;
+
+-- بيرجّع الرسمة بس: مفيش إيميل ولا صاحب ولا مشاريع تانية
+create or replace function public.get_share(p_slug text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r public.shares%rowtype;
+begin
+  select * into r from public.shares where slug = lower(btrim(coalesce(p_slug, '')));
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+  update public.shares set views = views + 1 where slug = r.slug;
+  return jsonb_build_object('ok', true, 'project', r.project, 'board', r.board, 'created_at', r.created_at);
+end;
+$$;
+
+revoke all on function public.create_share(jsonb, text) from public;
+revoke all on function public.get_share(text) from public;
+grant execute on function public.create_share(jsonb, text) to anon, authenticated;
+grant execute on function public.get_share(text) to anon, authenticated;

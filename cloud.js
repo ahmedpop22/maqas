@@ -90,6 +90,20 @@
       return r.data || { ok: false, reason: 'unknown' };
     });
   }
+  function createShare(board, project) {
+    return client.rpc('create_share', { p_board: board, p_project: project || '' })
+      .then(function (r) {
+        if (r.error) throw r.error;
+        return r.data || { ok: false };
+      });
+  }
+  function getShare(slug) {
+    return client.rpc('get_share', { p_slug: slug })
+      .then(function (r) {
+        if (r.error) throw r.error;
+        return r.data || { ok: false };
+      });
+  }
   function track(dev) {
     if (!client || !dev) return Promise.resolve(false);
     return client.rpc('track_usage', { p_kind: 'device', p_device: dev }).then(function () {
@@ -107,6 +121,6 @@
     enabled: enabled, init: init, user: currentUser, signUp: signUp, signIn: signIn, signOut: signOut,
     access: access, profile: profile, ensureProfile: ensureProfile,
     listProjects: listProjects, saveProject: saveProject, deleteProject: deleteProject,
-    redeemCode: redeemCode, track: track
+    redeemCode: redeemCode, track: track, createShare: createShare, getShare: getShare
   };
 })();
