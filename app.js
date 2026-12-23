@@ -442,8 +442,267 @@
     toast('اتمسح: ' + nm);
   }
 
-  function showLimit() {
-    $('limit-backdrop').hidden = false;
+
+  /* ---------------- تحويل مخطط لصورة ---------------- */
+  var bp = { cells: null, bbox: null, img: null, rooms: [] };
+
+  function openBp() {
+    closeGen();
+    $('bp-backdrop').hidden = false;
+    $('bp-sheet').hidden = false;
+    bpReset();
+  }
+  function closeBp() { $('bp-backdrop').hidden = true; $('bp-sheet').hidden = true; }
+  function bpReset() {
+    bp = { cells: null, bbox: null, img: null, rooms: [] };
+    var pv = $('bp-preview');
+    pv.hidden = true;
+    $('bp-notes').innerHTML = '';
+    $('bp-run').disabled = true;
+    $('bp-file').value = '';
+  }
+  function bpNote(text, cls) {
+    var p = document.createElement('p');
+    if (cls) p.className = cls;
+    p.textContent = text;
+    $('bp-notes').appendChild(p);
+  }
+  function bpLoadFile(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) {
+      bpReset();
+      bpNote('الملف ده مش صورة. حاليًا بقرأ الصور (PNG/JPG) — خد سكرين شوت لصفحة الـPDF وارفعها كصورة.', 'bad');
+      return;
+    }
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () { bpAnalyze(img); };
+      img.onerror = function () { bpReset(); bpNote('مقدرتش أفتح الصورة.', 'bad'); };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
+  function pickWalls(scores, offset, thr, minRun) {
+    var out = [], run = null;
+    function flush() {
+      if (run && (run.b - run.a + 1) >= (minRun || 2)) out.push(Math.round(offset + (run.a + run.b) / 2));
+      run = null;
+    }
+    for (var i = 0; i < scores.length; i++) {
+      if (scores[i] >= thr) {
+        if (!run) run = { a: i, b: i };
+        else run.b = i;
+      } else flush();
+    }
+    flush();
+    return out;
+  }
+  function bpAnalyze(img) {
+    bpReset();
+    var maxSide = 900;
+    var k = Math.min(1, maxSide / Math.max(img.width, img.height));
+    var W = Math.max(20, Math.round(img.width * k)), H = Math.max(20, Math.round(img.height * k));
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    var g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    g.drawImage(img, 0, 0, W, H);
+    var data = g.getImageData(0, 0, W, H).data;
+    var dark = new Uint8Array(W * H);
+    var minX = W, minY = H, maxX = -1, maxY = -1, count = 0;
+    for (var y = 0; y < H; y++) {
+      for (var x = 0; x < W; x++) {
+        var i = (y * W + x) * 4;
+        var lum = data[i] * .299 + data[i + 1] * .587 + data[i + 2] * .114;
+        if (lum < 130) {
+          dark[y * W + x] = 1; count++;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (count < W * H * .004 || maxX - minX < 40 || maxY - minY < 40) {
+      bpNote('مش لاقي رسم واضح في الصورة. جرّب صورة أوضح، أو مخطط أبيض وأسود من غير خلفية.', 'bad');
+      return;
+    }
+    var bw = maxX - minX + 1, bh = maxY - minY + 1;
+    var vS = [], hS = [], x2, y2, c;
+    for (x2 = minX; x2 <= maxX; x2++) {
+      c = 0;
+      for (y2 = minY; y2 <= maxY; y2++) c += dark[y2 * W + x2];
+      vS.push(c / bh);
+    }
+    for (y2 = minY; y2 <= maxY; y2++) {
+      c = 0;
+      for (x2 = minX; x2 <= maxX; x2++) c += dark[y2 * W + x2];
+      hS.push(c / bw);
+    }
+    var vWalls = pickWalls(vS, minX, .58, 2);
+    var hWalls = pickWalls(hS, minY, .58, 2);
+    var xs = [minX].concat(vWalls).concat([maxX]);
+    var ys = [minY].concat(hWalls).concat([maxY]);
+    xs = xs.filter(function (v, i, a) { return i === 0 || v - a[i - 1] > 12; });
+    ys = ys.filter(function (v, i, a) { return i === 0 || v - a[i - 1] > 12; });
+    var cells = [];
+    for (var a = 0; a < ys.length - 1; a++) {
+      for (var b2 = 0; b2 < xs.length - 1; b2++) {
+        var cw = xs[b2 + 1] - xs[b2], chh = ys[a + 1] - ys[a];
+        if (cw < 22 || chh < 22) continue;
+        var dk = 0, tot = 0;
+        for (var yy = ys[a] + 2; yy < ys[a + 1] - 1; yy += 2) {
+          for (var xx = xs[b2] + 2; xx < xs[b2 + 1] - 1; xx += 2) { tot++; dk += dark[yy * W + xx]; }
+        }
+        var ratio = tot ? dk / tot : 1;
+        if (ratio > .55) continue;
+        cells.push({ x: xs[b2], y: ys[a], w: cw, h: chh, ratio: ratio });
+      }
+    }
+    // دمج الخلايا اللي الحد المشترك بينها فاضي (حيطة ناقصة/جزئية)
+    var par = cells.map(function (c2, i) { return i; });
+    function find(i) { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; }
+    function uni(i, j) { var a = find(i), b3 = find(j); if (a !== b3) par[a] = b3; }
+    function edgeDark(c1, c2, vertical) {
+      var d = 0, n = 0, i2;
+      if (vertical) {
+        var xx = c1.x + c1.w;
+        for (i2 = Math.max(c1.y, c2.y); i2 < Math.min(c1.y + c1.h, c2.y + c2.h); i2++) {
+          n++;
+          d += (dark[i2 * W + xx] || dark[i2 * W + xx + 1] || 0);
+        }
+      } else {
+        var yy = c1.y + c1.h;
+        for (i2 = Math.max(c1.x, c2.x); i2 < Math.min(c1.x + c1.w, c2.x + c2.w); i2++) {
+          n++;
+          d += (dark[yy * W + i2] || dark[(yy + 1) * W + i2] || 0);
+        }
+      }
+      return n ? d / n : 1;
+    }
+    for (var i3 = 0; i3 < cells.length; i3++) {
+      for (var j3 = i3 + 1; j3 < cells.length; j3++) {
+        var A = cells[i3], B3 = cells[j3];
+        if (Math.abs((A.x + A.w) - B3.x) <= 1 && Math.min(A.y + A.h, B3.y + B3.h) - Math.max(A.y, B3.y) > 10) {
+          if (edgeDark(A, B3, true) < .35) uni(i3, j3);
+        } else if (Math.abs((B3.x + B3.w) - A.x) <= 1 && Math.min(A.y + A.h, B3.y + B3.h) - Math.max(A.y, B3.y) > 10) {
+          if (edgeDark(B3, A, true) < .35) uni(i3, j3);
+        } else if (Math.abs((A.y + A.h) - B3.y) <= 1 && Math.min(A.x + A.w, B3.x + B3.w) - Math.max(A.x, B3.x) > 10) {
+          if (edgeDark(A, B3, false) < .35) uni(i3, j3);
+        } else if (Math.abs((B3.y + B3.h) - A.y) <= 1 && Math.min(A.x + A.w, B3.x + B3.w) - Math.max(A.x, B3.x) > 10) {
+          if (edgeDark(B3, A, false) < .35) uni(i3, j3);
+        }
+      }
+    }
+    var groups = {};
+    cells.forEach(function (c2, i4) {
+      var rt = find(i4);
+      if (!groups[rt]) groups[rt] = { x1: c2.x, y1: c2.y, x2: c2.x + c2.w, y2: c2.y + c2.h };
+      var gg = groups[rt];
+      if (c2.x < gg.x1) gg.x1 = c2.x;
+      if (c2.y < gg.y1) gg.y1 = c2.y;
+      if (c2.x + c2.w > gg.x2) gg.x2 = c2.x + c2.w;
+      if (c2.y + c2.h > gg.y2) gg.y2 = c2.y + c2.h;
+    });
+    var merged = Object.keys(groups).map(function (k2) {
+      var gg = groups[k2];
+      return { x: gg.x1, y: gg.y1, w: gg.x2 - gg.x1, h: gg.y2 - gg.y1 };
+    }).filter(function (c2) { return c2.w >= 22 && c2.h >= 22; });
+    cells = merged;
+    bp.img = cv;
+    bp.bbox = { x: minX, y: minY, w: bw, h: bh };
+    bp.cells = cells;
+    bpDrawPreview(vWalls, hWalls);
+    bpBuildRooms();
+    if (!cells.length) {
+      bpNote('لقيت الحيطة الخارجية بس ومقدرتش أفصل الأوض — يمكن الحيطان الداخلية رفيعة أو الصورة مش واضحة.', 'bad');
+    } else {
+      bpNote('لقيت ' + cells.length + ' أوضة و' + (vWalls.length + hWalls.length) + ' حيطة داخلية في الرسم.', 'good');
+    }
+    bpNote('الأبواب والشبابيك مش بتتقري من الصورة — البرنامج بيحسبها أوتوماتيك بعد التحويل.');
+    bpNote('المقاسات المكتوبة على المخطط مش بتتقري. العرض الكلي اللي كتبته فوق هو اللي بيحدد مقاس كل أوضة.');
+  }
+  function bpDrawPreview(vWalls, hWalls) {
+    var pv = $('bp-preview');
+    var src = bp.img;
+    var maxW = Math.min(680, (window.innerWidth - 56) * 2);
+    var sc = maxW / src.width;
+    pv.width = Math.round(src.width * sc);
+    pv.height = Math.round(src.height * sc);
+    var g = pv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, pv.width, pv.height);
+    g.drawImage(src, 0, 0, pv.width, pv.height);
+    g.strokeStyle = 'rgba(31,111,74,.85)';
+    g.lineWidth = 2;
+    (vWalls || []).forEach(function (x) {
+      g.beginPath(); g.moveTo(x * sc, bp.bbox.y * sc); g.lineTo(x * sc, (bp.bbox.y + bp.bbox.h) * sc); g.stroke();
+    });
+    (hWalls || []).forEach(function (y) {
+      g.beginPath(); g.moveTo(bp.bbox.x * sc, y * sc); g.lineTo((bp.bbox.x + bp.bbox.w) * sc, y * sc); g.stroke();
+    });
+    g.strokeStyle = 'rgba(200,120,40,.9)';
+    g.lineWidth = 1.5;
+    (bp.cells || []).forEach(function (c2) {
+      g.strokeRect(c2.x * sc + 1, c2.y * sc + 1, c2.w * sc - 2, c2.h * sc - 2);
+    });
+    pv.hidden = false;
+  }
+  function bpBuildRooms() {
+    var cells = bp.cells || [];
+    var totalM = parseFloat($('bp-width').value);
+    if (!isFinite(totalM) || totalM < 2 || totalM > 40) totalM = 10;
+    var pxPerCm = bp.bbox.w / (totalM * 100);
+    bp.rooms = cells.map(function (c2, i) {
+      return {
+        id: uid('r'),
+        name: 'أوضة ' + (i + 1),
+        kind: '',
+        x: Math.round((c2.x - bp.bbox.x) / pxPerCm),
+        y: Math.round((c2.y - bp.bbox.y) / pxPerCm),
+        w: Math.round(c2.w / pxPerCm),
+        h: Math.round(c2.h / pxPerCm),
+        items: []
+      };
+    });
+    $('bp-run').disabled = !bp.rooms.length;
+    if (bp.rooms.length) {
+      var area = 0;
+      bp.rooms.forEach(function (r) { area += r.w * r.h; });
+      var ex = $('bp-notes').querySelector('.bp-area');
+      if (!ex) { ex = document.createElement('p'); ex.className = 'bp-area'; $('bp-notes').appendChild(ex); }
+      ex.textContent = 'المساحة التقريبية: ' + fmt(area / 10000) + ' م² (' + fmt(totalM) + ' م عرض). عدّل العرض فوق لو المقاس مختلف.';
+    }
+  }
+  function bpCreate() {
+    if (!bp.rooms.length) return;
+    var m = metaStore();
+    if (m.plan !== 'pro' && m.used >= FREE_LIMIT) { closeBp(); showLimit(); return; }
+    syncProject();
+    m.used = m.used + 1;
+    writeMeta(m);
+    var s = projStore();
+    var p = {
+      id: uid('p'), name: 'مخطط مرفوع ' + m.used,
+      board: { floors: [{ id: uid('f'), name: FLOOR_NAMES[0], rooms: bp.rooms }], active: 0, project: 'مخطط مرفوع ' + m.used },
+      created: Date.now(), savedAt: Date.now()
+    };
+    s.list.push(p);
+    s.activeId = p.id;
+    writeProj(s);
+    applyBoard(p.board);
+    state.project = p.name;
+    $('project-name').value = p.name;
+    ui.sel = null;
+    ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+    closeBp();
+    updateSelBar();
+    renderFloors();
+    drawPlan();
+    saveNow();
+    toast('المخطط اتحول: ' + bp.rooms.length + ' أوضة');
+  }
+  function showLimit() {    $('limit-backdrop').hidden = false;
     $('limit-dialog').hidden = false;
   }
   function closeLimit() {
@@ -2801,6 +3060,12 @@
   $('btn-close-projects').addEventListener('click', closeProjects);
   $('projects-backdrop').addEventListener('click', closeProjects);
   $('btn-new-project').addEventListener('click', newProject);
+  $('btn-open-bp').addEventListener('click', openBp);
+  $('btn-close-bp').addEventListener('click', closeBp);
+  $('bp-backdrop').addEventListener('click', closeBp);
+  $('bp-file').addEventListener('change', function () { bpLoadFile(this.files && this.files[0]); });
+  $('bp-width').addEventListener('input', function () { if (bp.cells) bpBuildRooms(); });
+  $('bp-run').addEventListener('click', bpCreate);
   $('btn-limit-ok').addEventListener('click', closeLimit);
   $('limit-backdrop').addEventListener('click', closeLimit);
   $('btn-dialog-save').addEventListener('click', saveRoomDialog);
