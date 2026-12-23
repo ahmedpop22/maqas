@@ -319,7 +319,7 @@
     $('projects-sheet').hidden = true;
   }
   function renderProjects() {
-    var s = projStore(), m = metaStore();
+    var s = projStore();
     var note = $('plan-note');
     note.innerHTML = '';
     var nb = document.createElement('b');
@@ -327,7 +327,7 @@
       nb.textContent = 'اشتراك مفتوح — مشاريع بلا حد';
       note.appendChild(nb);
     } else {
-      nb.textContent = 'مستخدم ' + m.used + ' من ' + FREE_LIMIT + ' مشاريع';
+      nb.textContent = 'مستخدم ' + acctUsed() + ' من ' + FREE_LIMIT + ' مشاريع';
       note.appendChild(nb);
       var sp = document.createElement('span');
       sp.textContent = ' · الحد مش بيرجع لو مسحت';
@@ -404,16 +404,16 @@
     var usedNow = acctUsed();
     if (!acctPro() && usedNow >= FREE_LIMIT) { closeProjects(); showLimit(); return; }
     syncProject();
+    var nextNo = usedNow + 1;
     if (acct.on && window.Cloud) {
-      acct.used = usedNow + 1;
-      try { window.Cloud.bumpUsed().then(function (u) { if (u) acct.used = u; }).catch(function () {}); } catch (e) {}
+      acct.used = nextNo;
+      try { window.Cloud.bumpUsed().then(function (u) { if (u) { acct.used = u; renderProjects(); } }).catch(function () {}); } catch (e) {}
     } else {
-      m.used = m.used + 1;
+      m.used = nextNo;
       writeMeta(m);
     }
-    m.used = usedNow + 1;
     var s = projStore();
-    var p = { id: uid('p'), name: 'مشروع ' + m.used, board: blankBoard(), created: Date.now(), savedAt: Date.now() };
+    var p = { id: uid('p'), name: 'مشروع ' + nextNo, board: blankBoard(), created: Date.now(), savedAt: Date.now() };
     s.list.push(p);
     s.activeId = p.id;
     writeProj(s);
@@ -427,7 +427,7 @@
     renderFloors();
     drawPlan();
     saveNow();
-    toast('مشروع جديد · ' + m.used + ' من ' + FREE_LIMIT);
+    toast('مشروع جديد · ' + nextNo + ' من ' + FREE_LIMIT);
   }
   function openProject(id) {
     if (id === projStore().activeId) { closeProjects(); return; }
@@ -867,18 +867,18 @@
     var usedNow2 = acctUsed();
     if (!acctPro() && usedNow2 >= FREE_LIMIT) { closeBp(); showLimit(); return; }
     syncProject();
+    var nextNo2 = usedNow2 + 1;
     if (acct.on && window.Cloud) {
-      acct.used = usedNow2 + 1;
-      try { window.Cloud.bumpUsed().then(function (u) { if (u) acct.used = u; }).catch(function () {}); } catch (e) {}
+      acct.used = nextNo2;
+      try { window.Cloud.bumpUsed().then(function (u) { if (u) { acct.used = u; renderProjects(); } }).catch(function () {}); } catch (e) {}
     } else {
-      m.used = m.used + 1;
+      m.used = nextNo2;
       writeMeta(m);
     }
-    m.used = usedNow2 + 1;
     var s = projStore();
     var p = {
-      id: uid('p'), name: 'مخطط مرفوع ' + m.used,
-      board: { floors: [{ id: uid('f'), name: FLOOR_NAMES[0], rooms: bp.rooms }], active: 0, project: 'مخطط مرفوع ' + m.used },
+      id: uid('p'), name: 'مخطط مرفوع ' + nextNo2,
+      board: { floors: [{ id: uid('f'), name: FLOOR_NAMES[0], rooms: bp.rooms }], active: 0, project: 'مخطط مرفوع ' + nextNo2 },
       created: Date.now(), savedAt: Date.now()
     };
     s.list.push(p);
@@ -978,10 +978,16 @@
   function cloudPush() {
     if (!acct.on || !window.Cloud) return;
     clearTimeout(cloudTimer);
-    cloudTimer = setTimeout(function () {
+    cloudTimer = setTimeout(function () { cloudFlush(); }, 600);
+  }
+  function cloudFlush() {
+    if (!acct.on || !window.Cloud) return;
+    clearTimeout(cloudTimer);
+    try {
+      syncProject();
       var p = activeProject();
-      if (p) { try { window.Cloud.saveProject(p); } catch (e) {} }
-    }, 900);
+      if (p) window.Cloud.saveProject(p);
+    } catch (e) {}
   }
   function cloudDelete(id) {
     if (!acct.on || !window.Cloud) return;
@@ -3469,6 +3475,8 @@
   /* ---------------- البداية ---------------- */
   bootProjects();
   bootCloud();
+  window.addEventListener('pagehide', cloudFlush);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) cloudFlush(); });
   $('project-name').value = state.project || '';
   renderFloors();
   resizeCanvas();
