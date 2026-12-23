@@ -19,6 +19,8 @@
   </button>
 </header>
 
+<div class="floors" id="floor-strip" role="tablist" aria-label="أدوار المبنى"></div>
+
 <main>
   <div class="stage" id="stage">
     <canvas id="plan"></canvas>
@@ -119,6 +121,21 @@
     <button class="btn btn-primary" id="btn-dialog-save">حفظ</button>
   </div>
   <button class="btn btn-danger-ghost" id="btn-dialog-delete" hidden>حذف الأوضة</button>
+</div>
+
+<!-- نافذة الدور -->
+<div class="dialog-backdrop" id="floor-backdrop" hidden></div>
+<div class="dialog" id="floor-dialog" hidden>
+  <h3 id="floor-dialog-title">دور جديد</h3>
+  <label class="field-label" for="floor-name">اسم الدور</label>
+  <input id="floor-name" class="text-input" type="text" placeholder="الدور الأول، الروف، البدروم…" autocomplete="off">
+  <label class="check-row" id="floor-copy-wrap"><input type="checkbox" id="floor-copy"> <span>انسخ أوض الدور الحالي</span></label>
+  <p class="dialog-error" id="floor-error" hidden></p>
+  <div class="dialog-actions">
+    <button class="btn btn-ghost" id="btn-floor-cancel">إلغاء</button>
+    <button class="btn btn-primary" id="btn-floor-save">حفظ</button>
+  </div>
+  <button class="btn btn-danger-ghost" id="btn-floor-delete" hidden>حذف الدور</button>
 </div>
 
 <div class="toast" id="toast" hidden></div>

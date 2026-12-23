@@ -180,3 +180,13 @@ body.has-sel .toolbar{visibility:hidden}
 body.has-sel .mode-hint{display:none}
 @media (min-width:520px){ .library-grid{grid-template-columns:repeat(3,1fr)} }
 @media (prefers-reduced-motion:reduce){ *{animation:none !important;transition:none !important} }
+
+/* شريط الأدوار */
+.floors{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:#fff;border-bottom:1px solid #e8e5dd;scrollbar-width:none}
+.floors::-webkit-scrollbar{display:none}
+.floor-chip{flex:0 0 auto;display:flex;align-items:center;gap:5px;padding:7px 13px;border-radius:999px;background:#f2f0ea;color:#6b6f68;font-size:13px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.floor-chip.on{background:#e8f3ec;color:#1f6f4a;border-color:#bcdcc9}
+.floor-chip.add{background:#fff;border:1px dashed #c9c5b7;color:#6b6f68}
+.floor-chip .pen{font-size:11px;opacity:.65}
+.check-row{display:flex;align-items:center;gap:8px;margin:14px 2px 0;font-size:13.5px;color:#33362f}
+.check-row input{width:18px;height:18px;accent-color:#1f6f4a}

@@ -64,7 +64,14 @@
     { k: 'deskchair',n: 'كرسي مكتب',        w: 60,  h: 60,  cat: 'study', fam: 'chair', style: 'office' },
     { k: 'desksmall',n: 'مكتب طالب',        w: 120, h: 60,  cat: 'study', fam: 'desk' },
     { k: 'bookcase', n: 'رف كتب',           w: 80,  h: 30,  cat: 'study', fam: 'shelf' },
-    { k: 'files',    n: 'درج ملفات',        w: 45,  h: 50,  cat: 'study', fam: 'drawers' }
+    { k: 'files',    n: 'درج ملفات',        w: 45,  h: 50,  cat: 'study', fam: 'drawers' },
+    { k: 'desk_mgr', n: 'مكتب مدير',        w: 180, h: 80,  cat: 'study', fam: 'desk' },
+    { k: 'meeting',  n: 'ترابيزة اجتماعات', w: 240, h: 110, cat: 'study', fam: 'dtable', chairs: 8 },
+    { k: 'reception',n: 'ريسيبشن',           w: 200, h: 80,  cat: 'study', fam: 'reception' },
+    { k: 'lobby',    n: 'كنبة استقبال',     w: 180, h: 85,  cat: 'study', fam: 'sofa', seats: 3 },
+    { k: 'partition',n: 'بارتشن فاصل',      w: 120, h: 10,  cat: 'study', fam: 'partition' },
+    { k: 'cabinet',  n: 'خزانة ملفات',      w: 90,  h: 45,  cat: 'study', fam: 'drawers' },
+    { k: 'printer',  n: 'ماكينة تصوير',     w: 60,  h: 60,  cat: 'study', fam: 'printer' }
   ];
   var BY_KEY = {};
   LIB.forEach(function (f) { BY_KEY[f.k] = f; });
@@ -84,22 +91,41 @@
 
   /* ---------------- الحالة ---------------- */
   var KEY = 'ahmod.v2';
+  var FLOOR_NAMES = ['الدور الأرضي', 'الدور الأول', 'الدور الثاني', 'الدور الثالث', 'الدور الرابع', 'الروف', 'البدروم'];
   var state = load();
   var ui = { sel: null, mode: 'furn', cat: 'bed', zoom: 1, panX: 0, panY: 0, dragging: null };
 
   function uid(p) { return (p || 'id') + Math.random().toString(36).slice(2, 8); }
   function load() {
+    var d = null;
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw) { var d = JSON.parse(raw); if (d && Array.isArray(d.rooms)) return d; }
+      if (raw) d = JSON.parse(raw);
     } catch (e) {}
-    return { project: '', rooms: [] };
+    if (!d || typeof d !== 'object') d = {};
+    if (!Array.isArray(d.floors)) {
+      d.floors = [{ id: uid('f'), name: FLOOR_NAMES[0], rooms: Array.isArray(d.rooms) ? d.rooms : [] }];
+    }
+    d.floors.forEach(function (f, i) {
+      if (!f || typeof f !== 'object') f = d.floors[i] = {};
+      if (!Array.isArray(f.rooms)) f.rooms = [];
+      if (!f.id) f.id = uid('f');
+      if (!f.name) f.name = FLOOR_NAMES[i] || ('دور ' + (i + 1));
+    });
+    if (!d.floors.length) d.floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: [] });
+    if (typeof d.active !== 'number' || d.active < 0 || d.active >= d.floors.length) d.active = 0;
+    if (typeof d.project !== 'string') d.project = '';
+    d.rooms = d.floors[d.active].rooms;
+    return d;
   }
   var saveTimer = null;
   function save() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
-      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+      try {
+        if (state.floors && state.floors[state.active]) state.floors[state.active].rooms = state.rooms;
+        localStorage.setItem(KEY, JSON.stringify(state));
+      } catch (e) {}
     }, 120);
   }
 
@@ -453,6 +479,29 @@
       var bh = vert ? h * .62 : h * .64;
       g.strokeStyle = line; g.lineWidth = 1.3;
       ellipse(g, bx + bw / 2, by + bh / 2, bw / 2, bh / 2); g.fill(); g.stroke();
+    } else if (fam === 'reception') {
+      roundRect(g, x, y, w, h, Math.min(10, h * .18)); g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = Math.max(1, Math.min(w, h) * .06);
+      g.beginPath();
+      g.moveTo(x + w * .07, y + h * .7);
+      g.quadraticCurveTo(x + w / 2, y + h * 1.04, x + w * .93, y + h * .7);
+      g.stroke();
+      g.fillStyle = detail;
+      roundRect(g, x + w * .41, y + h * .16, w * .18, h * .3, 3); g.fill();
+    } else if (fam === 'partition') {
+      g.fillStyle = 'rgba(150,165,155,.26)';
+      roundRect(g, x, y, w, h, 2); g.fill();
+      g.setLineDash([6, 4]); g.strokeStyle = line; g.lineWidth = 1.2;
+      roundRect(g, x, y, w, h, 2); g.stroke();
+      g.setLineDash([]);
+    } else if (fam === 'printer') {
+      roundRect(g, x, y, w, h, 4); g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = 1;
+      roundRect(g, x + w * .18, y + h * .16, w * .64, h * .32, 2); g.stroke();
+      g.beginPath();
+      g.moveTo(x + w * .24, y + h * .62); g.lineTo(x + w * .76, y + h * .62);
+      g.moveTo(x + w * .24, y + h * .78); g.lineTo(x + w * .76, y + h * .78);
+      g.stroke();
     } else {
       roundRect(g, x, y, w, h, 3); g.fill(); g.stroke();
     }
@@ -988,6 +1037,115 @@
     }
   }
 
+  /* ---------------- الأدوار ---------------- */
+  function renderFloors() {
+    var strip = $('floor-strip');
+    if (!strip) return;
+    strip.innerHTML = '';
+    state.floors.forEach(function (f, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'floor-chip' + (i === state.active ? ' on' : '');
+      b.appendChild(document.createTextNode(f.name));
+      if (i === state.active) {
+        var pen = document.createElement('span');
+        pen.className = 'pen';
+        pen.textContent = '✎';
+        b.appendChild(pen);
+      }
+      b.addEventListener('click', function () {
+        if (i === state.active) { openFloorDialog('edit'); return; }
+        switchFloor(i);
+      });
+      strip.appendChild(b);
+    });
+    var add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'floor-chip add';
+    add.textContent = '+ دور';
+    add.addEventListener('click', function () { openFloorDialog('new'); });
+    strip.appendChild(add);
+    var on = strip.querySelector('.floor-chip.on');
+    if (on) setTimeout(function () { on.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 30);
+  }
+  function switchFloor(i) {
+    if (i === state.active || !state.floors[i]) return;
+    state.floors[state.active].rooms = state.rooms;
+    state.active = i;
+    state.rooms = state.floors[i].rooms;
+    ui.sel = null;
+    updateSelBar();
+    ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+    renderFloors();
+    drawPlan();
+    save();
+  }
+
+  var floorMode = 'new';
+  function openFloorDialog(mode) {
+    floorMode = mode;
+    var f = mode === 'edit' ? state.floors[state.active] : null;
+    $('floor-dialog-title').textContent = mode === 'edit' ? 'تعديل الدور' : 'دور جديد';
+    $('floor-name').value = f ? f.name : (FLOOR_NAMES[state.floors.length] || ('دور ' + (state.floors.length + 1)));
+    $('floor-copy').checked = false;
+    $('floor-copy-wrap').hidden = mode === 'edit';
+    $('btn-floor-delete').hidden = !(mode === 'edit' && state.floors.length > 1);
+    $('floor-error').hidden = true;
+    $('floor-backdrop').hidden = false;
+    $('floor-dialog').hidden = false;
+    setTimeout(function () { if (mode === 'new') $('floor-name').focus(); }, 80);
+  }
+  function closeFloorDialog() {
+    $('floor-backdrop').hidden = true;
+    $('floor-dialog').hidden = true;
+  }
+  function saveFloorDialog() {
+    var name = $('floor-name').value.trim() || 'دور';
+    if (floorMode === 'edit') {
+      state.floors[state.active].name = name;
+      closeFloorDialog();
+      renderFloors();
+      save();
+      toast('اسم الدور بقى ' + name);
+      return;
+    }
+    state.floors[state.active].rooms = state.rooms;
+    var rooms = [];
+    if ($('floor-copy').checked) {
+      rooms = JSON.parse(JSON.stringify(state.rooms));
+      rooms.forEach(function (r) {
+        r.id = uid('r');
+        (r.items || []).forEach(function (it) { it.id = uid('i'); });
+      });
+    }
+    var f = { id: uid('f'), name: name, rooms: rooms };
+    state.floors.splice(state.active + 1, 0, f);
+    state.active = state.floors.indexOf(f);
+    state.rooms = f.rooms;
+    ui.sel = null;
+    updateSelBar();
+    ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+    closeFloorDialog();
+    renderFloors();
+    drawPlan();
+    save();
+    toast('اتضاف ' + name);
+  }
+  function deleteFloor() {
+    if (state.floors.length < 2) return;
+    var nm = state.floors[state.active].name;
+    state.floors.splice(state.active, 1);
+    state.active = Math.max(0, state.active - 1);
+    state.rooms = state.floors[state.active].rooms;
+    ui.sel = null;
+    updateSelBar();
+    closeFloorDialog();
+    renderFloors();
+    drawPlan();
+    save();
+    toast('اتشال ' + nm);
+  }
+
   /* ---------------- الأوض ---------------- */
   var dlgMode = 'new';
   function openRoomDialog(mode) {
@@ -1131,6 +1289,11 @@
     var w = Math.min(f.w, r.w), h = Math.min(f.h, r.h);
     var pos = findSpot(r, w, h);
     var it = { id: uid('i'), k: f.k, name: f.n, x: pos.x, y: pos.y, w: w, h: h, rot: 0 };
+    if (f.fam === 'dtable') {
+      var m = 55;
+      it.x = Math.min(Math.max(it.x, m), Math.max(0, r.w - it.w - m));
+      it.y = Math.min(Math.max(it.y, m), Math.max(0, r.h - it.h - m));
+    }
     r.items.push(it);
     closeOverlay();
     select({ type: 'item', id: it.id, roomId: r.id });
@@ -1271,75 +1434,112 @@
   var PL = { w: 1754, h: 1240 };   // A4 عرضي 150dpi
   var PP = { w: 1240, h: 1754 };   // A4 طولي 150dpi
 
-  function planPage(pageNo, totalPages) {
+  function planPage(rooms, floorName, multi, pageNo, totalPages) {
+    var prev = state.rooms;
+    state.rooms = rooms;
     var p = newPage(PL.w, PL.h), g = p.g;
     g.fillStyle = '#1f6f4a';
     g.fillRect(PL.w - 70 - 70, 62, 70, 9);
-    txt(g, 'مخطط الشقة', PL.w - 70, 140, { size: 40, weight: 700 });
+    txt(g, 'مخطط الشقة' + (multi ? ' — ' + floorName : ''), PL.w - 70, 140, { size: 40, weight: 700 });
     var sub = (state.project ? state.project + '   ·   ' : '') + today();
     txt(g, sub, PL.w - 70, 184, { size: 21, color: '#6b6f68' });
-    txt(g, 'إجمالي المساحة ' + fmt(totalArea()) + ' م²   ·   ' + state.rooms.length + ' أوضة',
+    txt(g, 'إجمالي المساحة ' + fmt(totalArea()) + ' م²   ·   ' + rooms.length + ' أوضة',
       PL.w - 70, 216, { size: 21, color: '#6b6f68' });
     g.strokeStyle = '#e3e0d8'; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(70, 244); g.lineTo(PL.w - 70, 244); g.stroke();
     drawFlat(g, { x: 70, y: 264, w: PL.w - 140, h: PL.h - 264 - 110 });
     footer(g, PL, pageNo, totalPages);
+    state.rooms = prev;
     return { c: p.c, w: 841.89, h: 595.28, pw: PL.w, ph: PL.h };
   }
 
-  function summaryPage(pageNo, totalPages) {
-    var p = newPage(PP.w, PP.h), g = p.g;
-    g.fillStyle = '#1f6f4a';
-    g.fillRect(PP.w - 70 - 70, 78, 70, 9);
-    txt(g, 'ملخص الشقة', PP.w - 70, 168, { size: 46, weight: 700 });
-    txt(g, (state.project || 'شقة') + '   ·   ' + today(), PP.w - 70, 212, { size: 22, color: '#6b6f68' });
-    g.strokeStyle = '#e3e0d8'; g.lineWidth = 1.5;
-    g.beginPath(); g.moveTo(70, 248); g.lineTo(PP.w - 70, 248); g.stroke();
-
-    var y = 330;
-    txt(g, 'الأوضة', PP.w - 70, y, { size: 22, weight: 700, color: '#6b6f68' });
-    txt(g, 'المقاس', PP.w - 500, y, { size: 22, weight: 700, color: '#6b6f68', align: 'center' });
-    txt(g, 'المساحة', PP.w - 760, y, { size: 22, weight: 700, color: '#6b6f68', align: 'center' });
-    txt(g, 'القطع', 70, y, { size: 22, weight: 700, color: '#6b6f68', align: 'left' });
-    y += 14;
-    g.beginPath(); g.moveTo(70, y); g.lineTo(PP.w - 70, y); g.stroke();
-
-    var itemsTotal = 0;
-    state.rooms.forEach(function (r) {
-      y += 56;
-      itemsTotal += r.items.length;
-      txt(g, r.name, PP.w - 70, y, { size: 24 });
-      txt(g, fmt(r.w / 100) + ' × ' + fmt(r.h / 100) + ' م', PP.w - 500, y, { size: 22, color: '#33362f', align: 'center' });
-      txt(g, fmt(area(r)) + ' م²', PP.w - 760, y, { size: 22, color: '#33362f', align: 'center' });
-      txt(g, String(r.items.length), 70, y, { size: 22, color: '#33362f', align: 'left' });
-      g.strokeStyle = '#f0eee7';
-      g.beginPath(); g.moveTo(70, y + 18); g.lineTo(PP.w - 70, y + 18); g.stroke();
+  function grandArea() {
+    var t = 0;
+    state.floors.forEach(function (f) {
+      (f.rooms || []).forEach(function (r) { t += area(r); });
     });
+    return t;
+  }
 
-    y += 74;
-    g.fillStyle = '#e8f1ec';
-    roundRect(g, 70, y - 42, PP.w - 140, 88, 16); g.fill();
-    txt(g, 'إجمالي المساحة', PP.w - 100, y + 14, { size: 26, weight: 700, color: '#1f6f4a' });
-    txt(g, fmt(totalArea()) + ' م²', 100, y + 14, { size: 26, weight: 700, color: '#1f6f4a', align: 'left', ltr: true });
+  function summaryRows() {
+    var multi = state.floors.length > 1;
+    var rows = [];
+    state.floors.forEach(function (f) {
+      if (!f.rooms || !f.rooms.length) return;
+      if (multi) {
+        var fa = 0;
+        f.rooms.forEach(function (r) { fa += area(r); });
+        rows.push({ t: 'f', name: f.name, meta: f.rooms.length + ' أوضة · ' + fmt(fa) + ' م²' });
+      }
+      f.rooms.forEach(function (r) {
+        rows.push({ t: 'r', name: r.name, dims: fmt(r.w / 100) + ' × ' + fmt(r.h / 100) + ' م', area: fmt(area(r)) + ' م²' });
+      });
+    });
+    return rows;
+  }
 
-    y += 80;
-    txt(g, 'عدد قطع العفش: ' + itemsTotal, PP.w - 70, y, { size: 20, color: '#6b6f68' });
-    footer(g, PP, pageNo, totalPages);
-    return { c: p.c, w: 595.28, h: 841.89, pw: PP.w, ph: PP.h };
+  function summaryPages(startPage, totalPages) {
+    var rows = summaryRows();
+    if (!rows.length) return [];
+    var perCol = 20, perPage = perCol * 2;
+    var chunks = [];
+    for (var i = 0; i < rows.length; i += perPage) chunks.push(rows.slice(i, i + perPage));
+    var out = [];
+    chunks.forEach(function (chunk, ci) {
+      var p = newPage(PP.w, PP.h), g = p.g;
+      g.fillStyle = '#1f6f4a';
+      g.fillRect(PP.w - 70 - 70, 78, 70, 9);
+      txt(g, 'ملخص المشروع', PP.w - 70, 168, { size: 46, weight: 700 });
+      txt(g, (state.project || 'شقة') + '   ·   ' + today(), PP.w - 70, 212, { size: 22, color: '#6b6f68' });
+      g.strokeStyle = '#e3e0d8'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(70, 248); g.lineTo(PP.w - 70, 248); g.stroke();
+      var y0 = 320;
+      chunk.forEach(function (row, idx) {
+        var c = Math.floor(idx / perCol);
+        var ri = idx % perCol;
+        var colRight = c === 0 ? PP.w - 70 : PP.w / 2 - 10;
+        var yy = y0 + ri * 56;
+        if (row.t === 'f') {
+          txt(g, row.name, colRight, yy, { size: 25, weight: 700, color: '#1f6f4a' });
+          txt(g, row.meta, colRight - 420, yy, { size: 18, color: '#8a8f84', align: 'left' });
+          g.strokeStyle = '#e8f1ec'; g.lineWidth = 2;
+          g.beginPath(); g.moveTo(colRight - 420, yy + 12); g.lineTo(colRight, yy + 12); g.stroke();
+        } else {
+          txt(g, row.name, colRight - 10, yy, { size: 22, color: '#33362f' });
+          txt(g, row.dims, colRight - 300, yy, { size: 20, color: '#6b6f68', align: 'center' });
+          txt(g, row.area, colRight - 430, yy, { size: 20, color: '#6b6f68', align: 'left' });
+        }
+      });
+      if (ci === chunks.length - 1) {
+        var by = PP.h - 190;
+        g.fillStyle = '#eef6f1';
+        roundRect(g, 70, by - 42, PP.w - 140, 88, 16); g.fill();
+        txt(g, 'إجمالي المساحة', PP.w - 100, by + 14, { size: 26, weight: 700, color: '#1f6f4a' });
+        txt(g, fmt(grandArea()) + ' م²', 110, by + 14, { size: 26, weight: 700, color: '#1f6f4a', align: 'left' });
+      }
+      footer(g, PP, startPage + ci, totalPages);
+      out.push({ c: p.c, w: 595.28, h: 841.89, pw: PP.w, ph: PP.h });
+    });
+    return out;
   }
 
   function furniturePages(startPage, totalPages) {
     var out = [];
     var rows = [];
-    state.rooms.forEach(function (r) {
-      rows.push({ type: 'h', name: r.name, dims: fmt(r.w / 100) + ' × ' + fmt(r.h / 100) + ' م · ' + fmt(area(r)) + ' م²' });
-      var counts = {}, order = [];
-      r.items.forEach(function (it) {
-        var key = it.k + '|' + it.w + 'x' + it.h;
-        if (!counts[key]) { counts[key] = { name: it.name, w: it.w, h: it.h, n: 0 }; order.push(key); }
-        counts[key].n++;
+    var multi = state.floors.length > 1;
+    state.floors.forEach(function (f) {
+      if (!f.rooms || !f.rooms.length) return;
+      if (multi) rows.push({ type: 'f', name: f.name, dims: f.rooms.length + ' أوضة' });
+      f.rooms.forEach(function (r) {
+        rows.push({ type: 'h', name: r.name, dims: fmt(r.w / 100) + ' × ' + fmt(r.h / 100) + ' م · ' + fmt(area(r)) + ' م²' });
+        var counts = {}, order = [];
+        r.items.forEach(function (it) {
+          var key = it.k + '|' + it.w + 'x' + it.h;
+          if (!counts[key]) { counts[key] = { name: it.name, w: it.w, h: it.h, n: 0 }; order.push(key); }
+          counts[key].n++;
+        });
+        order.forEach(function (k) { rows.push({ type: 'i', name: counts[k].name, dims: counts[k].w + '×' + counts[k].h + ' سم', n: counts[k].n }); });
       });
-      order.forEach(function (k) { rows.push({ type: 'i', name: counts[k].name, dims: counts[k].w + '×' + counts[k].h + ' سم', n: counts[k].n }); });
     });
 
     var perCol = 22, perPage = perCol * 2;
@@ -1362,7 +1562,12 @@
         var ri = idx % perCol;
         var colRight = c === 0 ? PP.w - 70 : PP.w / 2 - 10;
         var yy = y0 + ri * 56;
-        if (row.type === 'h') {
+        if (row.type === 'f') {
+          txt(g, row.name, colRight, yy, { size: 27, weight: 700, color: '#143b2a' });
+          txt(g, row.dims, colRight - 470, yy, { size: 18, color: '#8a8f84', align: 'left' });
+          g.strokeStyle = '#cfe4d8'; g.lineWidth = 2.5;
+          g.beginPath(); g.moveTo(colRight - 470, yy + 12); g.lineTo(colRight, yy + 12); g.stroke();
+        } else if (row.type === 'h') {
           txt(g, row.name, colRight, yy, { size: 25, weight: 700, color: '#1f6f4a' });
           txt(g, row.dims, colRight - 470, yy, { size: 18, color: '#8a8f84', align: 'left' });
           g.strokeStyle = '#e8f1ec'; g.lineWidth = 2;
@@ -1438,18 +1643,35 @@
   }
 
   var exporting = false;
+  function buildPages(totalPages) {
+    var out = [];
+    var multi = state.floors.length > 1;
+    var n = 1;
+    state.floors.forEach(function (f) {
+      if (!f.rooms || !f.rooms.length) return;
+      out.push(planPage(f.rooms, f.name, multi, n, totalPages));
+      n++;
+    });
+    var sum = summaryPages(n, totalPages);
+    out = out.concat(sum);
+    n += sum.length;
+    out = out.concat(furniturePages(n, totalPages));
+    return out;
+  }
+
   function exportPdf() {
-    if (!state.rooms.length) { toast('ضيف أوضة الأول'); return; }
+    state.floors[state.active].rooms = state.rooms;
+    var any = false;
+    state.floors.forEach(function (f) { if (f.rooms && f.rooms.length) any = true; });
+    if (!any) { toast('ضيف أوضة الأول'); return; }
     if (exporting) return;
     exporting = true;
     toast('بجهّز الـ PDF…');
     setTimeout(function () {
       try {
-        var totalPages = 2; // مبدئي، هيتحسب تاني
-        var furn = furniturePages(3, 3);
-        totalPages = 2 + furn.length;
-        furn = furniturePages(3, totalPages);
-        var pages = [planPage(1, totalPages), summaryPage(2, totalPages)].concat(furn);
+        var probe = buildPages(1);
+        var totalPages = probe.length;
+        var pages = buildPages(totalPages);
         pages.forEach(function (p) { p.jpeg = jpegFromCanvas(p.c); delete p.c; });
         var bytes = buildPdf(pages);
         var blob = new Blob([bytes], { type: 'application/pdf' });
@@ -1492,6 +1714,10 @@
   $('btn-open-library').addEventListener('click', openLibrary);
   $('btn-export').addEventListener('click', exportPdf);
   $('btn-dialog-save').addEventListener('click', saveRoomDialog);
+  $('btn-floor-save').addEventListener('click', saveFloorDialog);
+  $('btn-floor-cancel').addEventListener('click', closeFloorDialog);
+  $('btn-floor-delete').addEventListener('click', deleteFloor);
+  $('floor-backdrop').addEventListener('click', closeFloorDialog);
   $('btn-dialog-cancel').addEventListener('click', closeOverlay);
   $('dialog-backdrop').addEventListener('click', closeOverlay);
   $('library-backdrop').addEventListener('click', closeOverlay);
@@ -1572,6 +1798,7 @@
 
   /* ---------------- البداية ---------------- */
   $('project-name').value = state.project || '';
+  renderFloors();
   resizeCanvas();
   drawPlan();
   if (!state.rooms.length) setTimeout(function () { toast('ابدأ: اضغط «+ أوضة» واكتب مقاسها بالمتر'); }, 700);
