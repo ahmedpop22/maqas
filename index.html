@@ -3,16 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#f7f5f0">
+<meta name="theme-color" content="#459937">
 <meta name="description" content="ahmod — ارسم شقة كاملة بمقاساتها، حط العفش القياسي، وطلّع PDF جاهز للطباعة">
 <title>ahmod — تصميم الشقة بالمقاسات</title>
 <link rel="stylesheet" href="styles.css">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%231f6f4a'/><rect x='12' y='14' width='18' height='14' fill='%23fff' opacity='.95'/><rect x='34' y='14' width='18' height='22' fill='%23fff' opacity='.75'/><rect x='12' y='32' width='18' height='18' fill='%23fff' opacity='.75'/><rect x='34' y='40' width='18' height='10' fill='%23fff' opacity='.95'/></svg>">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="ahmod">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body>
 
 <header class="topbar">
-  <span class="brand">ahmod</span>
+  <span class="brand"><img src="logo.png" alt="ahmod"></span>
   <input id="project-name" class="proj-input" type="text" placeholder="اسم المشروع" autocomplete="off" aria-label="اسم المشروع">
   <button class="icon-btn" id="btn-gen" aria-label="توليد تصميم تلقائي">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3l1.7 4.4L17 9.1l-4.3 1.7L11 15.2 9.3 10.8 5 9.1l4.3-1.7z"/><path d="M18 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
@@ -189,10 +196,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
   </div>
-  <p class="bp-hint">ارفع صورة المخطط (سكرين شوت أحسن من تصوير الموبايل). البرنامج بيقرأ الحيطان والأوض ويطلعهم أوض قابلة للتعديل.</p>
+  <p class="bp-hint">ارفع صورة المخطط أو ملف PDF. البرنامج بيقرأ الحيطان والأوض ويطلعهم أوض قابلة للتعديل — والسكرين شوت أوضح من تصوير الموبايل.</p>
   <div class="bp-row">
-    <label class="btn btn-outline bp-file" for="bp-file">اختار صورة</label>
-    <input id="bp-file" type="file" accept="image/*" hidden>
+    <label class="btn btn-outline bp-file" for="bp-file">اختار صورة أو PDF</label>
+    <input id="bp-file" type="file" accept="image/*,application/pdf,.pdf" hidden>
     <div class="bp-scale">
       <span>عرض المخطط كله (م)</span>
       <input id="bp-width" class="text-input num" type="number" inputmode="decimal" step="0.1" min="2" max="40" value="10">

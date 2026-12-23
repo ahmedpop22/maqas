@@ -4,8 +4,9 @@
   --ink:#1c1d1a;
   --ink-soft:#6b6f68;
   --line:#e3e0d8;
-  --accent:#1f6f4a;
-  --accent-soft:#e8f1ec;
+  --accent:#459937;
+  --accent-strong:#377a2c;
+  --accent-soft:#eaf5e5;
   --danger:#b4452f;
   --radius:16px;
   --shadow:0 1px 2px rgba(28,29,26,.06), 0 8px 24px rgba(28,29,26,.06);
@@ -33,7 +34,8 @@ h3{margin:0;font-size:17px;font-weight:700}
   background:rgba(247,245,240,.94);
   border-bottom:1px solid var(--line);
 }
-.brand{font-weight:800;font-size:19px;letter-spacing:-.3px;color:var(--accent)}
+.brand{display:flex;align-items:center;flex:0 0 auto}
+.brand img{display:block;height:40px;width:auto}
 .proj-input{
   flex:1;min-width:0;height:38px;padding:0 12px;
   border:1px solid var(--line);border-radius:12px;background:var(--surface);
@@ -42,7 +44,7 @@ h3{margin:0;font-size:17px;font-weight:700}
 .proj-input:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
 .icon-btn{
   width:38px;height:38px;flex:0 0 auto;display:grid;place-items:center;
-  border-radius:12px;background:var(--accent);border:1px solid var(--accent);
+  border-radius:12px;background:var(--accent-strong);border:1px solid var(--accent-strong);
 }
 .icon-btn svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .icon-btn:active{transform:scale(.96)}
@@ -80,7 +82,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:10px
   font-weight:700;font-size:15px;background:var(--surface);border:1px solid var(--line);
 }
 .btn:active{transform:scale(.985)}
-.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff}
 .btn-outline{background:var(--surface);border-color:#cfcabd;color:var(--ink)}
 .btn-ghost{background:transparent}
 .mode-switch{
