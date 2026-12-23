@@ -293,3 +293,12 @@ body.has-sel .mode-hint{display:none}
 .pay-insta.ready{color:var(--accent-strong);user-select:all;-webkit-user-select:all;font-size:14.5px}
 .pay-note{font-size:12.5px;color:var(--ink-soft);line-height:1.7;margin:10px 0 8px;text-align:center}
 #btn-pay-wa{margin-bottom:2px}
+
+/* ---------- كود الاشتراك جوه كارت الدفع ---------- */
+.pay-code{margin:10px 0 6px}
+.pay-code-row{display:flex;gap:8px;align-items:stretch}
+.pay-code-row .text-input{flex:1;margin-bottom:0;min-height:44px}
+.pay-code-row .btn{flex:0 0 auto;padding:0 18px;min-height:44px}
+.pay-msg{font-size:12.5px;line-height:1.6;margin:8px 0 0;text-align:center;font-weight:600}
+.pay-msg.ok{color:#2c6b22;background:#eef6ea;border:1px solid #d3e6c9;border-radius:10px;padding:7px 9px}
+.pay-msg.bad{color:#a3311f;background:#fdeeea;border:1px solid #f2cfc5;border-radius:10px;padding:7px 9px}

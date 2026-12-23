@@ -186,8 +186,15 @@
       <button class="chip pay-copy" id="btn-copy-pay" type="button">انسخ</button>
     </div>
   </div>
+  <div class="pay-code">
+    <label class="field-label" for="pay-code-input">عندك كود؟</label>
+    <div class="pay-code-row">
+      <input id="pay-code-input" class="text-input" type="text" placeholder="AHM-XXXX-XXXX" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="btn btn-primary" id="btn-pay-activate" type="button">تفعيل</button>
+    </div>
+    <p class="pay-msg" id="pay-code-msg" hidden></p>
+  </div>
   <button class="btn btn-outline btn-block" id="btn-pay-login">سجّل دخول الأول</button>
-  <button class="btn btn-outline btn-block" id="btn-pay-code">عندك كود؟ فعّله</button>
   <button class="btn btn-ghost btn-block" id="btn-pay-ok">تمام</button>
 </div>
 

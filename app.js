@@ -927,6 +927,11 @@
         closeLogin();
         renderProjects();
         toast('أهلاً ' + acct.email);
+        if (pendingPayCode) {
+          var pc = pendingPayCode;
+          pendingPayCode = '';
+          setTimeout(function () { showPay(); var pi = $('pay-code-input'); if (pi) pi.value = pc; activatePayCode(); }, 400);
+        }
       });
     }).catch(function (e) {
       authErr(authMsg(e));
@@ -1040,7 +1045,7 @@
         closeCode();
         closePay();
         renderProjects();
-        toast('تم تفعيل الكود — بقى عندك مشاريع بلا حد');
+        toast('تم تفعيل الكود — التوليد التلقائي و PDF نضيف اتفعّلوا');
         return;
       }
       var reason = (r && r.reason) || '';
@@ -1092,7 +1097,59 @@
     }
   }
 
+  var pendingPayCode = '';
+  function payMsg(text, kind) {
+    var m = $('pay-code-msg');
+    if (!m) return;
+    m.textContent = text;
+    m.className = 'pay-msg ' + (kind || '');
+    m.hidden = false;
+  }
+  function clearPayMsg() {
+    var m = $('pay-code-msg');
+    if (m) { m.hidden = true; m.textContent = ''; m.className = 'pay-msg'; }
+  }
+  function activatePayCode() {
+    var inp = $('pay-code-input');
+    var code = ((inp && inp.value) || '').trim().toUpperCase();
+    if (code.replace(/[^A-Z0-9]/g, '').length < 6) { payMsg('اكتب الكود كامل زي ما هو مكتوب', 'bad'); return; }
+    if (!acct.on) {
+      pendingPayCode = code;
+      payMsg('سجّل دخول الأول عشان الكود يتحفظ على حسابك', 'bad');
+      setTimeout(function () { closePay(); openLogin(); }, 900);
+      return;
+    }
+    if (!window.Cloud || !window.Cloud.redeemCode) { payMsg('الحساب مش متفعل على النسخة دي', 'bad'); return; }
+    clearPayMsg();
+    var btn = $('btn-pay-activate');
+    if (btn) btn.disabled = true;
+    window.Cloud.redeemCode(code).then(function (r) {
+      if (btn) btn.disabled = false;
+      if (r && r.ok) {
+        acct.plan = 'paid';
+        pendingPayCode = '';
+        if (inp) inp.value = '';
+        payMsg('تم التفعيل ✓ — الاشتراك اتفعّل على حسابك', 'ok');
+        renderProjects();
+        toast('تم تفعيل الكود — التوليد التلقائي و PDF نضيف اتفعّلوا');
+        setTimeout(closePay, 1500);
+        return;
+      }
+      var reason = (r && r.reason) || '';
+      if (reason === 'used') payMsg('الكود ده مستخدم قبل كده', 'bad');
+      else if (reason === 'not_found') payMsg('الكود غلط — راجع الحروف والأرقام', 'bad');
+      else if (reason === 'auth') payMsg('سجّل دخول الأول عشان الكود يتحفظ على حسابك', 'bad');
+      else payMsg('مش عارف أفعّل الكود دلوقتي — جرّب تاني', 'bad');
+    }).catch(function () {
+      if (btn) btn.disabled = false;
+      payMsg('مفيش اتصال بالسيرفر — جرّب تاني', 'bad');
+    });
+  }
+
   function prepPayBlock() {
+    clearPayMsg();
+    var inp0 = $('pay-code-input');
+    if (inp0) inp0.value = '';
     var row = $('pay-num-row'), num = $('pay-number');
     if (row && num) {
       if (PAY_NUMBER) { num.textContent = PAY_NUMBER; row.hidden = false; }
@@ -1128,8 +1185,7 @@
 
   function showPay() {
     prepPayBlock();
-    var pc = $('btn-pay-code'), pl = $('btn-pay-login');
-    if (pc) pc.hidden = !cloudReady() || !acct.on;
+    var pl = $('btn-pay-login');
     if (pl) pl.hidden = !cloudReady() || acct.on;
     $('pay-backdrop').hidden = false;
     $('pay-dialog').hidden = false;
@@ -3902,9 +3958,10 @@
   $('contact-backdrop').addEventListener('click', closeContact);
   $('btn-copy-num').addEventListener('click', copyPhone);
   $('btn-copy-pay').addEventListener('click', function () { if (PAY_NUMBER) copyText(PAY_NUMBER, 'اتنسخ رقم الدفع: ' + PAY_NUMBER); });
+  $('btn-pay-activate').addEventListener('click', activatePayCode);
+  $('pay-code-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); activatePayCode(); } });
   $('btn-pay-ok').addEventListener('click', closePay);
   $('btn-pay-login').addEventListener('click', function () { closePay(); openLogin(); });
-  $('btn-pay-code').addEventListener('click', function () { closePay(); openCode(); });
   $('btn-open-code').addEventListener('click', function () { closeProjects(); openCode(); });
   $('btn-close-code').addEventListener('click', closeCode);
   $('code-backdrop').addEventListener('click', closeCode);
