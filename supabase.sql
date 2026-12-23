@@ -379,3 +379,64 @@ update public.codes
       used_at = coalesce(used_at, now()),
       note = coalesce(nullif(btrim(coalesce(note, '')), ''), '') || ' [كود اختبار — متوقف]'
   where code = 'AHM-3LQA-PP35';
+
+-- ===================== عدّاد استخدام مجهول (من غير أي بيانات شخصية) =====================
+create table if not exists public.usage_events (
+  id bigserial primary key,
+  kind text not null check (kind in ('open', 'device')),
+  device text not null,
+  bucket timestamptz not null default date_trunc('hour', now()),
+  created_at timestamptz not null default now()
+);
+-- أقصى حاجة: حدث واحد لكل جهاز في الساعة (يمنع التضخيم بالريفريش)
+create unique index if not exists usage_events_uniq on public.usage_events (kind, device, bucket);
+alter table public.usage_events enable row level security;
+revoke all on public.usage_events from anon, authenticated;
+
+create or replace function public.track_usage(p_kind text, p_device text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_dev text := left(btrim(coalesce(p_device, '')), 40);
+begin
+  if p_kind not in ('open', 'device') then return; end if;
+  if length(v_dev) < 8 then return; end if;
+  insert into public.usage_events (kind, device) values (p_kind, v_dev)
+    on conflict (kind, device, bucket) do nothing;
+end;
+$$;
+revoke all on function public.track_usage(text, text) from public;
+grant execute on function public.track_usage(text, text) to anon, authenticated;
+
+-- الأرقام كلها بتتحسب من السيرفر: مش ممكن زائر يزوّرها
+create or replace function public.admin_stats()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v jsonb;
+begin
+  if not public.is_admin() then
+    return jsonb_build_object('ok', false, 'reason', 'denied');
+  end if;
+  with spans as (
+    select 'day'::text as k, (now() at time zone 'utc')::date as from_d
+    union all select 'week', ((now() at time zone 'utc')::date - 6)
+    union all select 'all', '1970-01-01'::date
+  )
+  select jsonb_object_agg(s.k, jsonb_build_object(
+    'devices', (select count(distinct u.device) from public.usage_events u where u.kind = 'device' and u.created_at >= s.from_d),
+    'opens', (select count(*) from public.usage_events u where u.kind = 'open' and u.created_at >= s.from_d),
+    'accounts', (select count(*) from auth.users a where a.created_at >= s.from_d),
+    'activations', (select count(*) from public.codes c where c.used_at is not null and c.used_at >= s.from_d)
+  )) into v from spans s;
+  return jsonb_build_object('ok', true, 'stats', v);
+end;
+$$;
+revoke all on function public.admin_stats() from public, anon;
+grant execute on function public.admin_stats() to authenticated;

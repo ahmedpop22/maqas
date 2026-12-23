@@ -1012,6 +1012,22 @@
       toast('خرجت من الحساب — الشغل بقى على الجهاز');
     }).catch(function () {});
   }
+  /* عدّاد مجهول: معرّف عشوائي على الجهاز بس، مفيش أي بيانات شخصية */
+  function deviceId() {
+    try {
+      var k = 'ahmod.dev', v = localStorage.getItem(k);
+      if (!v || v.length < 10) {
+        v = 'd' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem(k, v);
+      }
+      return v;
+    } catch (e) { return ''; }
+  }
+  function trackVisit() {
+    if (!cloudReady() || !window.Cloud.track) return;
+    window.Cloud.init().then(function () { return window.Cloud.track(deviceId()); }).catch(function () {});
+  }
+
   function bootCloud() {
     if (!cloudReady()) return;
     window.Cloud.init().then(function (ok) {
@@ -4466,6 +4482,7 @@
   /* ---------------- البداية ---------------- */
   bootProjects();
   bootCloud();
+  trackVisit();
   window.addEventListener('pagehide', cloudFlush);
   document.addEventListener('visibilitychange', function () { if (document.hidden) cloudFlush(); });
   $('project-name').value = state.project || '';

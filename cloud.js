@@ -90,6 +90,12 @@
       return r.data || { ok: false, reason: 'unknown' };
     });
   }
+  function track(dev) {
+    if (!client || !dev) return Promise.resolve(false);
+    return client.rpc('track_usage', { p_kind: 'device', p_device: dev }).then(function () {
+      return client.rpc('track_usage', { p_kind: 'open', p_device: dev });
+    }).then(function () { return true; }).catch(function () { return false; });
+  }
   function deleteProject(id) {
     if (!user) return Promise.resolve(null);
     return client.from('projects').delete().eq('id', id).then(function (r) {
@@ -101,6 +107,6 @@
     enabled: enabled, init: init, user: currentUser, signUp: signUp, signIn: signIn, signOut: signOut,
     access: access, profile: profile, ensureProfile: ensureProfile,
     listProjects: listProjects, saveProject: saveProject, deleteProject: deleteProject,
-    redeemCode: redeemCode
+    redeemCode: redeemCode, track: track
   };
 })();
