@@ -1013,7 +1013,10 @@
     window.Cloud.init().then(function (ok) {
       if (!ok) return;
       var u = window.Cloud.user();
-      if (!u) { setTimeout(function () { openLogin(); }, 600); return; }
+      if (!u) {
+        if (!localStorage.getItem('ahmod.nologin')) setTimeout(function () { openLogin(); }, 600);
+        return;
+      }
       acct.on = true;
       acct.email = u.email || '';
       window.Cloud.ensureProfile().then(function (pr) {
@@ -3429,7 +3432,10 @@
   $('btn-new-project').addEventListener('click', newProject);
   $('btn-login').addEventListener('click', function () { doAuth('in'); });
   $('btn-signup').addEventListener('click', function () { doAuth('up'); });
-  $('btn-skip-login').addEventListener('click', closeLogin);
+  $('btn-skip-login').addEventListener('click', function () {
+    try { localStorage.setItem('ahmod.nologin', '1'); } catch (e) {}
+    closeLogin();
+  });
   $('btn-close-login').addEventListener('click', closeLogin);
   $('login-backdrop').addEventListener('click', closeLogin);
   $('btn-open-bp').addEventListener('click', openBp);
