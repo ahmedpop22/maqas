@@ -57,29 +57,16 @@
   function signOut() {
     return client.auth.signOut().then(function () { user = null; });
   }
-  function profile() {
-    if (!user) return Promise.resolve(null);
-    return client.from('profiles').select('*').eq('id', user.id).maybeSingle().then(function (r) {
-      if (r.error) return null;
-      return r.data || null;
+  /* حالة الاشتراك بتيجي من السيرفر (my_access): الخطة والحد ملك السيرفر، العميل بيقرا بس */
+  function access() {
+    if (!user) return Promise.resolve({ plan: 'free', used: 0, limit: null, expires_at: null });
+    return client.rpc('my_access').then(function (r) {
+      if (r.error) return { plan: 'free', used: 0, limit: null, expires_at: null };
+      return r.data || { plan: 'free', used: 0, limit: null, expires_at: null };
     });
   }
-  function ensureProfile() {
-    if (!user) return Promise.resolve(null);
-    return profile().then(function (p) {
-      if (p) return p;
-      return client.from('profiles').insert({ id: user.id, used: 0, plan: 'free' }).select().maybeSingle()
-        .then(function (r) { return (r.data || { id: user.id, used: 0, plan: 'free' }); });
-    });
-  }
-  function bumpUsed() {
-    if (!user) return Promise.resolve(0);
-    return ensureProfile().then(function (p) {
-      var used = ((p && p.used) || 0) + 1;
-      return client.from('profiles').update({ used: used }).eq('id', user.id)
-        .then(function () { return used; });
-    });
-  }
+  function ensureProfile() { return user ? access() : Promise.resolve(null); }
+  function profile() { return access(); }
   function listProjects() {
     if (!user) return Promise.resolve([]);
     return client.from('projects').select('id,name,board,updated_at').order('updated_at', { ascending: false })
@@ -90,11 +77,11 @@
   }
   function saveProject(p) {
     if (!user) return Promise.resolve(null);
-    var row = { id: p.id, user_id: user.id, name: p.name || 'مشروع', board: p.board, updated_at: new Date().toISOString() };
-    return client.from('projects').upsert(row, { onConflict: 'id' }).then(function (r) {
-      if (r.error) throw r.error;
-      return row;
-    });
+    return client.rpc('save_project', { p_id: p.id, p_name: p.name || 'مشروع', p_board: p.board || {} })
+      .then(function (r) {
+        if (r.error) throw r.error;
+        return r.data || { ok: false, reason: 'unknown' };
+      });
   }
   function redeemCode(code) {
     if (!user) return Promise.resolve({ ok: false, reason: 'auth' });
@@ -112,7 +99,7 @@
   }
   window.Cloud = {
     enabled: enabled, init: init, user: currentUser, signUp: signUp, signIn: signIn, signOut: signOut,
-    profile: profile, ensureProfile: ensureProfile, bumpUsed: bumpUsed,
+    access: access, profile: profile, ensureProfile: ensureProfile,
     listProjects: listProjects, saveProject: saveProject, deleteProject: deleteProject,
     redeemCode: redeemCode
   };

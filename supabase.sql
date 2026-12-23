@@ -1,6 +1,12 @@
--- ahmod — جداول الحساب والمشاريع على Supabase (شغّله مرة واحدة في SQL Editor)
--- الحساب: Email + Password من Supabase Auth. كل صف مربوط بصاحبه بـ RLS.
+-- ahmod — سكيما الحساب والمشاريع والاشتراك (v2 — مقفولة من ناحية السيرفر)
+-- شغّله في SQL Editor. كل السطور idempotent: تقدر تشغّله أكتر من مرة بأمان.
+--
+-- القاعدة الأساسية: plan / used / plan_expires_at ملك السيرفر.
+-- المتصفح يقدر يقرا حالته بس، ومش يقدر يكتب أي حاجة في البروفايل.
+-- إنشاء المشاريع والتعديل عليها بيمر على دالة save_project (security definer)
+-- اللي بتقفل صف البروفايل، فمش ممكن مشروعين متوازيين يعدّوا الحد.
 
+-- ===================== المشاريع =====================
 create table if not exists public.projects (
   id text primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -19,17 +25,17 @@ drop policy if exists "own projects update" on public.projects;
 drop policy if exists "own projects delete" on public.projects;
 
 create policy "own projects select" on public.projects for select using (auth.uid() = user_id);
-create policy "own projects insert" on public.projects for insert with check (auth.uid() = user_id);
-create policy "own projects update" on public.projects for update using (auth.uid() = user_id);
 create policy "own projects delete" on public.projects for delete using (auth.uid() = user_id);
 
--- عدّاد المشاريع (مش بيرجع لو اتمسح مشروع) + الخطة
+-- ===================== البروفايل =====================
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   used int not null default 0,
   plan text not null default 'free',
   created_at timestamptz not null default now()
 );
+alter table public.profiles add column if not exists plan_expires_at timestamptz;
+alter table public.profiles add column if not exists paid_since timestamptz;
 
 alter table public.profiles enable row level security;
 
@@ -37,11 +43,158 @@ drop policy if exists "own profile select" on public.profiles;
 drop policy if exists "own profile insert" on public.profiles;
 drop policy if exists "own profile update" on public.profiles;
 
+-- القراءة بس، ولسه RLS مقصورة على صفه
 create policy "own profile select" on public.profiles for select using (auth.uid() = id);
-create policy "own profile insert" on public.profiles for insert with check (auth.uid() = id);
-create policy "own profile update" on public.profiles for update using (auth.uid() = id);
 
--- ============ أكواد الاشتراك ============
+-- مفيش كتابة من العميل خالص (ولا جدول كامل ولا أعمدة الفلوس)
+revoke insert, update, delete on public.profiles from anon, authenticated;
+revoke update (plan, used, plan_expires_at, paid_since) on public.profiles from anon, authenticated;
+revoke insert (plan, used, plan_expires_at, paid_since) on public.profiles from anon, authenticated;
+grant select on public.profiles to authenticated;
+revoke select on public.profiles from anon;
+
+-- صف البروفايل بيتعمل من السيرفر أول ما الحساب يتعمل
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.profiles (id, used, plan) values (new.id, 0, 'free')
+    on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- الحسابات اللي اتعملت قبل كده
+insert into public.profiles (id, used, plan)
+select u.id, 0, 'free' from auth.users u
+on conflict (id) do nothing;
+
+-- ===================== إعدادات السيرفر =====================
+create table if not exists public.app_settings (
+  key text primary key,
+  value text,
+  note text
+);
+alter table public.app_settings enable row level security;
+revoke all on public.app_settings from anon, authenticated;
+
+-- حد المشاريع في الخطة المجانية: فاضي = بلا حد (ده قرار أحمد الحالي).
+-- لو حبيت ترجع حد، حدّد رقم هنا من غير ما تلمس التطبيق.
+insert into public.app_settings (key, value, note)
+values ('free_project_limit', '', 'فاضي = بلا حد')
+on conflict (key) do nothing;
+
+create or replace function public.free_project_limit()
+returns int
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select nullif(btrim(coalesce((select value from public.app_settings where key = 'free_project_limit'), '')), '')::int;
+$$;
+
+-- ===================== حالة الاشتراك (اللي بيقراه التطبيق) =====================
+create or replace function public.my_access()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v record;
+  v_limit int;
+  v_active bool;
+begin
+  v_limit := public.free_project_limit();
+  if auth.uid() is null then
+    return jsonb_build_object('plan', 'free', 'expires_at', null, 'used', 0, 'limit', v_limit);
+  end if;
+  select plan, plan_expires_at, used into v from public.profiles where id = auth.uid();
+  if not found then
+    return jsonb_build_object('plan', 'free', 'expires_at', null, 'used', 0, 'limit', v_limit);
+  end if;
+  v_active := v.plan in ('paid', 'pro') and (v.plan_expires_at is null or v.plan_expires_at > now());
+  return jsonb_build_object(
+    'plan', case when v_active then 'paid' else 'free' end,
+    'expires_at', v.plan_expires_at,
+    'used', v.used,
+    'limit', v_limit
+  );
+end;
+$$;
+
+-- ===================== حفظ المشروع + الحد =====================
+create or replace function public.save_project(p_id text, p_name text, p_board jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_used int;
+  v_plan text;
+  v_exp timestamptz;
+  v_limit int;
+  v_count int;
+begin
+  if v_uid is null then
+    return jsonb_build_object('ok', false, 'reason', 'auth');
+  end if;
+  if p_id is null or btrim(p_id) = '' then
+    return jsonb_build_object('ok', false, 'reason', 'bad_id');
+  end if;
+
+  -- قفل صف البروفايل: بيحوّل عمليات الإنشاء المتوازية لنفس المستخدم لصف واحد
+  select used, plan, plan_expires_at into v_used, v_plan, v_exp
+    from public.profiles where id = v_uid for update;
+  if not found then
+    insert into public.profiles (id, used, plan) values (v_uid, 0, 'free')
+      on conflict (id) do nothing;
+    select used, plan, plan_expires_at into v_used, v_plan, v_exp
+      from public.profiles where id = v_uid for update;
+  end if;
+
+  -- مشروع موجود لنفس المستخدم = تعديل، مفيش حد عليه
+  if exists (select 1 from public.projects where id = p_id and user_id = v_uid) then
+    update public.projects
+      set name = coalesce(nullif(btrim(coalesce(p_name, '')), ''), name),
+          board = coalesce(p_board, board),
+          updated_at = now()
+      where id = p_id and user_id = v_uid;
+    return jsonb_build_object('ok', true, 'created', false, 'used', v_used);
+  end if;
+
+  if exists (select 1 from public.projects where id = p_id) then
+    return jsonb_build_object('ok', false, 'reason', 'id_taken');
+  end if;
+
+  -- الحد بيتطبق على المجاني بس، والاشتراك المنتهي بيتعامل معاملة المجاني
+  v_limit := public.free_project_limit();
+  if v_limit is not null and not (coalesce(v_plan, 'free') in ('paid', 'pro') and (v_exp is null or v_exp > now())) then
+    select count(*) into v_count from public.projects where user_id = v_uid;
+    if v_count >= v_limit then
+      return jsonb_build_object('ok', false, 'reason', 'limit', 'limit', v_limit, 'used', v_count);
+    end if;
+  end if;
+
+  insert into public.projects (id, user_id, name, board)
+    values (p_id, v_uid, coalesce(nullif(btrim(coalesce(p_name, '')), ''), 'مشروع'), coalesce(p_board, '{}'::jsonb));
+  update public.profiles set used = used + 1 where id = v_uid returning used into v_used;
+  return jsonb_build_object('ok', true, 'created', true, 'used', v_used);
+end;
+$$;
+
+-- ===================== أكواد الاشتراك =====================
 create table if not exists public.codes (
   code text primary key,
   used_by uuid references auth.users(id) on delete set null,
@@ -49,10 +202,15 @@ create table if not exists public.codes (
   note text,
   created_at timestamptz not null default now()
 );
+-- علامات ثابتة، عشان الكود مايرجعش صالح لو حساب اللي استخدمه اتمسح
+alter table public.codes add column if not exists used boolean not null default false;
+alter table public.codes add column if not exists revoked boolean not null default false;
 
 alter table public.codes enable row level security;
--- مفيش أي سياسة: محدش يقدر يقرا أو يعدّل الأكواد من المتصفح.
--- التحقق والتعلّم بيحصل جوّه الدالة اللي تحت (security definer).
+revoke all on public.codes from anon, authenticated;
+
+-- الأكواد القديمة اللي استُخدمت قبل ما نضيف عمود used
+update public.codes set used = true where used_by is not null and used = false;
 
 create or replace function public.redeem_code(p_code text)
 returns jsonb
@@ -65,6 +223,7 @@ declare
   v_code text := upper(btrim(coalesce(p_code, '')));
   v_row public.codes%rowtype;
   v_plan text;
+  v_exp timestamptz;
 begin
   if v_uid is null then
     return jsonb_build_object('ok', false, 'reason', 'auth');
@@ -73,45 +232,150 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'empty');
   end if;
 
-  -- لو الحساب مفعّل خلاص، منستهلكش كود جديد
-  select plan into v_plan from public.profiles where id = v_uid;
-  if v_plan in ('paid', 'pro') then
-    return jsonb_build_object('ok', true, 'already', true, 'plan', v_plan);
+  -- مفعّل ولسه مجدّد: منستهلكش كود جديد
+  select plan, plan_expires_at into v_plan, v_exp from public.profiles where id = v_uid;
+  if v_plan in ('paid', 'pro') and (v_exp is null or v_exp > now()) then
+    return jsonb_build_object('ok', true, 'already', true, 'plan', 'paid', 'expires_at', v_exp);
   end if;
 
-  -- قفل الصف: لو اتحاول مرتين في نفس اللحظة، واحد بس هو اللي بيعدّي
+  -- قفل صف الكود: استعمالين متوازيين لنفس الكود = واحد بس بيعدّي
   select * into v_row from public.codes where code = v_code for update;
   if not found then
     return jsonb_build_object('ok', false, 'reason', 'not_found');
   end if;
-  if v_row.used_by is not null then
+  if v_row.revoked or v_row.used or v_row.used_by is not null then
     return jsonb_build_object('ok', false, 'reason', 'used');
   end if;
 
-  update public.codes set used_by = v_uid, used_at = now() where code = v_code;
+  update public.codes set used = true, used_by = v_uid, used_at = now() where code = v_code;
 
-  insert into public.profiles (id, used, plan) values (v_uid, 0, 'paid')
-    on conflict (id) do update set plan = 'paid';
+  insert into public.profiles (id, used, plan, plan_expires_at, paid_since)
+    values (v_uid, 0, 'paid', now() + interval '1 month', now())
+  on conflict (id) do update
+    set plan = 'paid',
+        plan_expires_at = now() + interval '1 month',
+        paid_since = coalesce(public.profiles.paid_since, now());
 
-  return jsonb_build_object('ok', true, 'already', false, 'plan', 'paid');
+  select plan_expires_at into v_exp from public.profiles where id = v_uid;
+  return jsonb_build_object('ok', true, 'already', false, 'plan', 'paid', 'expires_at', v_exp);
 end;
 $$;
 
-revoke all on function public.redeem_code(text) from public;
-revoke all on function public.redeem_code(text) from anon;
-grant execute on function public.redeem_code(text) to authenticated;
-
--- ============ صلاحيات صريحة (المشروع مقفول عليه Grant API access automatically) ============
+-- ===================== الصلاحيات النهائية =====================
 grant usage on schema public to anon, authenticated;
 
-grant select, insert, update, delete on public.projects to authenticated;
-grant select, insert, update on public.profiles to authenticated;
-
--- الأكواد: مفيش وصول مباشر خالص، الدالة بس هي اللي بتلمسها
-revoke all on public.codes from anon, authenticated;
-grant execute on function public.redeem_code(text) to authenticated;
-revoke all on function public.redeem_code(text) from anon, public;
-
--- anon مالوش أي وصول للجداول
+-- المشاريع: قراءة وحذف لصاحبها بس. الإنشاء والتعديل من save_project.
+grant select, delete on public.projects to authenticated;
+revoke insert, update on public.projects from authenticated, anon;
 revoke all on public.projects from anon;
-revoke all on public.profiles from anon;
+
+-- الدوال
+revoke all on function public.redeem_code(text) from public, anon;
+revoke all on function public.save_project(text, text, jsonb) from public, anon;
+revoke all on function public.my_access() from public, anon;
+revoke all on function public.free_project_limit() from public, anon;
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+
+grant execute on function public.redeem_code(text) to authenticated;
+grant execute on function public.save_project(text, text, jsonb) to authenticated;
+grant execute on function public.my_access() to authenticated;
+
+-- ===================== صفحة الأدمن (أكواد الاشتراك) =====================
+alter table public.profiles add column if not exists is_admin boolean not null default false;
+revoke update (is_admin) on public.profiles from anon, authenticated;
+revoke insert (is_admin) on public.profiles from anon, authenticated;
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((select p.is_admin from public.profiles p where p.id = auth.uid()), false);
+$$;
+
+-- الأكواد تتقرا من الأدمن بس
+drop policy if exists "admin reads codes" on public.codes;
+create policy "admin reads codes" on public.codes for select using (public.is_admin());
+grant select on public.codes to authenticated;
+
+create or replace function public.admin_codes(p_search text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_rows jsonb;
+  v_q text := btrim(coalesce(p_search, ''));
+begin
+  if not public.is_admin() then
+    return jsonb_build_object('ok', false, 'reason', 'denied');
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'code', c.code,
+      'status', case when c.revoked then 'revoked'
+                     when c.used or c.used_by is not null then 'used'
+                     else 'available' end,
+      'used_at', c.used_at,
+      'email', u.email,
+      'note', c.note,
+      'created_at', c.created_at
+    ) order by c.created_at desc, c.code), '[]'::jsonb)
+    into v_rows
+    from public.codes c
+    left join auth.users u on u.id = c.used_by
+    where v_q = '' or c.code ilike '%' || v_q || '%' or coalesce(u.email, '') ilike '%' || v_q || '%';
+  return jsonb_build_object('ok', true, 'codes', v_rows);
+end;
+$$;
+
+create or replace function public.admin_new_code()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_alpha text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_code text;
+  v_a text;
+  v_b text;
+  i int;
+  v_try int := 0;
+begin
+  if not public.is_admin() then
+    return jsonb_build_object('ok', false, 'reason', 'denied');
+  end if;
+  loop
+    v_a := ''; v_b := '';
+    for i in 1..4 loop
+      v_a := v_a || substr(v_alpha, 1 + floor(random() * length(v_alpha))::int, 1);
+      v_b := v_b || substr(v_alpha, 1 + floor(random() * length(v_alpha))::int, 1);
+    end loop;
+    v_code := 'AHM-' || v_a || '-' || v_b;
+    exit when not exists (select 1 from public.codes where code = v_code);
+    v_try := v_try + 1;
+    if v_try > 60 then
+      return jsonb_build_object('ok', false, 'reason', 'gen_failed');
+    end if;
+  end loop;
+  insert into public.codes (code, note) values (v_code, 'من صفحة الأدمن');
+  return jsonb_build_object('ok', true, 'code', v_code);
+end;
+$$;
+
+revoke all on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;  -- محتاجة للـ RLS policy على جدول الأكواد
+revoke all on function public.admin_codes(text) from public, anon;
+revoke all on function public.admin_new_code() from public, anon;
+grant execute on function public.admin_codes(text) to authenticated;
+grant execute on function public.admin_new_code() to authenticated;
+
+-- ===================== تعطيل كود الاختبار اللي اتستخدم في التجربة الحقيقية =====================
+update public.codes
+  set used = true,
+      used_at = coalesce(used_at, now()),
+      note = coalesce(nullif(btrim(coalesce(note, '')), ''), '') || ' [كود اختبار — متوقف]'
+  where code = 'AHM-3LQA-PP35';

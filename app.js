@@ -328,7 +328,7 @@
       nb.textContent = 'اشتراك مفتوح — التوليد التلقائي و PDF نضيف';
       note.appendChild(nb);
     } else {
-      nb.textContent = 'الرسم بإيدك مجاني وبلا حد';
+      nb.textContent = 'الرسم بإيدك مجاني وبلا حد — الـ PDF مع الاشتراك';
       note.appendChild(nb);
       var sp = document.createElement('span');
       sp.textContent = ' · التوليد التلقائي بكود';
@@ -399,7 +399,7 @@
     var price = $('plan-price');
     price.textContent = acctPro()
       ? (acct.on ? 'اشتراكك مفعّل على حسابك — توليد تلقائي و PDF نضيف.' : 'الاشتراك شغال على الجهاز ده.')
-      : 'الاشتراك 300 جنيه في الشهر = توليد تلقائي بلا حد + PDF نضيف من غير علامة مائية + شعار مكتبك + حصر بالتكلفة.';
+      : 'الاشتراك 300 جنيه في الشهر = التوليد التلقائي و«اكتب المطلوب» و PDF نضيف جاهز للطباعة.';
   }
 
   function newProject() {
@@ -887,7 +887,7 @@
   }
 
   /* ---------------- الحساب على النت ---------------- */
-  var acct = { on: false, email: '', used: 0 };
+  var acct = { on: false, email: '', used: 0, plan: 'free' };
 
   function cloudReady() { return !!(window.Cloud && window.Cloud.enabled && window.Cloud.enabled()); }
   function acctUsed() { return acct.on ? acct.used : metaStore().used; }
@@ -953,8 +953,9 @@
         // أول مرة: ارفع المشروع اللي على الجهاز واعتبره أول مشروع على الحساب
         var cur = activeProject() || (s.list[0] || null);
         if (cur) {
-          window.Cloud.saveProject(cur);
-          return window.Cloud.bumpUsed().then(function (u) { if (typeof u === 'number') acct.used = u; });
+          return window.Cloud.saveProject(cur).then(function (res) {
+            if (res && typeof res.used === 'number') acct.used = res.used;
+          });
         }
         return;
       }
@@ -983,7 +984,11 @@
     try {
       syncProject();
       var p = activeProject();
-      if (p) window.Cloud.saveProject(p);
+      if (p) window.Cloud.saveProject(p).then(function (res) {
+        if (res && res.ok === false && res.reason === 'limit') {
+          toast('وصلت لحد المشاريع في الخطة المجانية — كلّمنا على واتساب للاشتراك');
+        }
+      });
     } catch (e) {}
   }
   function cloudDelete(id) {
@@ -1129,7 +1134,7 @@
         acct.plan = 'paid';
         pendingPayCode = '';
         if (inp) inp.value = '';
-        payMsg('تم التفعيل ✓ — الاشتراك اتفعّل على حسابك', 'ok');
+        payMsg(r.already ? 'الاشتراك مفعّل على حسابك خلاص ✓' : 'تم التفعيل ✓ — الاشتراك اتفعّل على حسابك', 'ok');
         renderProjects();
         toast('تم تفعيل الكود — التوليد التلقائي و PDF نضيف اتفعّلوا');
         setTimeout(closePay, 1500);
@@ -3633,25 +3638,9 @@
     g.strokeStyle = '#e3e0d8'; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(70, 244); g.lineTo(PL.w - 70, 244); g.stroke();
     drawFlat(g, { x: 70, y: 264, w: PL.w - 140, h: PL.h - 264 - 110 });
-    if (!acctPro()) watermark(g, PL);
     footer(g, PL, pageNo, totalPages);
     state.rooms = prev;
     return { c: p.c, w: 841.89, h: 595.28, pw: PL.w, ph: PL.h };
-  }
-
-  function watermark(g, size) {
-    g.save();
-    g.globalAlpha = .12;
-    g.fillStyle = '#1f6f4a';
-    g.textAlign = 'center';
-    g.direction = 'rtl';
-    g.translate(size.w / 2, size.h / 2 + 20);
-    g.rotate(-Math.PI / 6);
-    g.font = '700 74px "Segoe UI",Tahoma,sans-serif';
-    g.fillText('ahmod — نسخة مجانية', 0, 0);
-    g.font = '700 30px "Segoe UI",Tahoma,sans-serif';
-    g.fillText('الاشتراك بيشيل العلامة دي', 0, 62);
-    g.restore();
   }
 
   function grandArea() {
@@ -3870,6 +3859,7 @@
     var any = false;
     state.floors.forEach(function (f) { if (f.rooms && f.rooms.length) any = true; });
     if (!any) { toast('ضيف أوضة الأول'); return; }
+    if (!acctPro()) { showPay(); return; }
     if (exporting) return;
     exporting = true;
     toast('بجهّز الـ PDF…');
