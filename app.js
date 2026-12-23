@@ -1146,6 +1146,299 @@
     toast('اتشال ' + nm);
   }
 
+  /* ---------------- التوليد التلقائي ---------------- */
+  var GEN_KINDS = [
+    { k: 'flat',   n: 'شقة' },
+    { k: 'studio', n: 'استوديو' },
+    { k: 'living', n: 'صالة وريسبشن' },
+    { k: 'office', n: 'مكتب / شركة' },
+    { k: 'villa',  n: 'فيلا' },
+    { k: 'tower',  n: 'عمارة' }
+  ];
+  var gen = { kind: 'flat', beds: 3, baths: 1, kitchen: true, living: true, dining: false,
+              offices: 3, meeting: true, reception: true, floors: 2 };
+
+  function openGen() { renderGen(); $('gen-backdrop').hidden = false; $('gen-sheet').hidden = false; }
+  function closeGen() { $('gen-backdrop').hidden = true; $('gen-sheet').hidden = true; }
+
+  function renderGen() {
+    var kbox = $('gen-kinds');
+    kbox.innerHTML = '';
+    GEN_KINDS.forEach(function (g) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (gen.kind === g.k ? ' on' : '');
+      b.textContent = g.n;
+      b.addEventListener('click', function () { gen.kind = g.k; renderGen(); });
+      kbox.appendChild(b);
+    });
+    var box = $('gen-fields');
+    box.innerHTML = '';
+    function stepper(label, key, min, max) {
+      var row = document.createElement('div');
+      row.className = 'gen-row';
+      var sp = document.createElement('span');
+      sp.textContent = label;
+      var st = document.createElement('div');
+      st.className = 'stepper';
+      var minus = document.createElement('button'); minus.type = 'button'; minus.textContent = '−';
+      var val = document.createElement('b'); val.textContent = gen[key];
+      var plus = document.createElement('button'); plus.type = 'button'; plus.textContent = '+';
+      minus.addEventListener('click', function () { if (gen[key] > min) { gen[key]--; renderGen(); } });
+      plus.addEventListener('click', function () { if (gen[key] < max) { gen[key]++; renderGen(); } });
+      st.appendChild(minus); st.appendChild(val); st.appendChild(plus);
+      row.appendChild(sp); row.appendChild(st);
+      box.appendChild(row);
+    }
+    function toggle(label, key) {
+      var row = document.createElement('div');
+      row.className = 'gen-row';
+      var sp = document.createElement('span');
+      sp.textContent = label;
+      var cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = !!gen[key];
+      cb.addEventListener('change', function () { gen[key] = cb.checked; });
+      row.appendChild(sp); row.appendChild(cb);
+      box.appendChild(row);
+    }
+    if (gen.kind === 'flat' || gen.kind === 'villa' || gen.kind === 'tower') {
+      stepper('أوض نوم', 'beds', 1, 6);
+      stepper('حمامات', 'baths', 1, 4);
+      toggle('مطبخ', 'kitchen');
+      toggle('صالة', 'living');
+      toggle('سفرة', 'dining');
+    }
+    if (gen.kind === 'villa' || gen.kind === 'tower') stepper('عدد الأدوار', 'floors', 2, 6);
+    if (gen.kind === 'office') {
+      stepper('عدد المكاتب', 'offices', 1, 12);
+      toggle('قاعة اجتماعات', 'meeting');
+      toggle('ريسبشن', 'reception');
+    }
+    var note = 'هيتبني تصميم جديد ويستبدل اللي على اللوحة. تقدر تعدّل أي حاجة بعد كده بالإيد.';
+    if (gen.kind === 'studio') note = 'استوديو واحد كبير: سرير + كنبة + مطبخ صغير + طاولة + دولاب.';
+    if (gen.kind === 'living') note = 'صالة كبيرة + ريسيبشن منفصل، الاتنين مفروشين.';
+    if (gen.kind === 'office') note = 'مكاتب فردية + حمام، ولو مفعّل: استقبال وقاعة اجتماعات.';
+    if (gen.kind === 'tower') note = 'نفس الدور متكرر على كل الأدوار (زي العمارة).';
+    $('gen-note').textContent = note;
+  }
+
+  /* --- أدوات التوليد --- */
+  function roomSpec(name, kind, wM, hM) {
+    return { id: uid('r'), name: name, kind: kind, w: Math.round(wM * 100), h: Math.round(hM * 100), x: 0, y: 0, items: [] };
+  }
+  function genFits(r, x, y, w, h) {
+    if (x < -0.5 || y < -0.5 || x + w > r.w + 0.5 || y + h > r.h + 0.5) return false;
+    for (var i = 0; i < r.items.length; i++) {
+      var it = r.items[i];
+      if (x < it.x + it.w - 1 && x + w > it.x + 1 && y < it.y + it.h - 1 && y + h > it.y + 1) return false;
+    }
+    return true;
+  }
+  function genPut(r, key, x, y, rot, w, h) {
+    var f = BY_KEY[key];
+    if (!f) return null;
+    w = w || f.w; h = h || f.h;
+    x = Math.round(x); y = Math.round(y);
+    if (!genFits(r, x, y, w, h)) return null;
+    var it = { id: uid('i'), k: key, name: f.n, x: x, y: y, w: w, h: h, rot: rot || 0 };
+    r.items.push(it);
+    return it;
+  }
+  function genLayout(rooms) {
+    var area = 0;
+    rooms.forEach(function (r) { area += r.w * r.h; });
+    var target = Math.sqrt(area) * 1.4;
+    var rows = [], cur = [], curW = 0;
+    rooms.forEach(function (r) {
+      if (cur.length && curW + r.w > target) { rows.push(cur); cur = []; curW = 0; }
+      cur.push(r);
+      curW += r.w;
+    });
+    if (cur.length) rows.push(cur);
+    // لو الصف الأخير فيه أوضة واحدة، ضمّها للصف اللي قبله
+    if (rows.length > 1 && rows[rows.length - 1].length === 1) {
+      var lone = rows.pop();
+      rows[rows.length - 1] = rows[rows.length - 1].concat(lone);
+    }
+    var maxW = 0;
+    rows.forEach(function (row) {
+      var w = 0;
+      row.forEach(function (r) { w += r.w; });
+      if (w > maxW) maxW = w;
+    });
+    var y = 0;
+    rows.forEach(function (row) {
+      var w = 0, maxH = 0;
+      row.forEach(function (r) { w += r.w; if (r.h > maxH) maxH = r.h; });
+      var k = Math.min(1.5, maxW / w);
+      var x = 0;
+      row.forEach(function (r) {
+        r.w = Math.round(r.w * k);
+        r.h = maxH;
+        r.x = x;
+        r.y = y;
+        x += r.w;
+      });
+      y += maxH;
+    });
+  }
+
+  function furnishBedroom(r, master) {
+    var bedW = master ? 180 : 160;
+    var bedKey = master ? 'bed180' : 'bed160';
+    var it = genPut(r, bedKey, (r.w - bedW) / 2, 0, 0, bedW, 200);
+    var headTop = !!it;
+    if (!it) it = genPut(r, bedKey, 0, (r.h - bedW) / 2, 270, 200, bedW);
+    if (!it) return;
+    if (headTop) {
+      genPut(r, 'night', it.x - 50, 0, 0);
+      genPut(r, 'night', it.x + it.w, 0, 0);
+      genPut(r, 'ward3', 0, r.h - 60, 0) || genPut(r, 'ward2', 0, r.h - 60, 0);
+      genPut(r, 'dresser', r.w - 45, r.h - 165, 90);
+    } else {
+      genPut(r, 'night', 0, it.y - 40, 270);
+      genPut(r, 'night', 0, it.y + it.h, 270);
+      genPut(r, 'ward3', r.w - 180, r.h - 60, 0) || genPut(r, 'ward2', r.w - 120, r.h - 60, 0);
+    }
+  }
+  function furnishLiving(r) {
+    genPut(r, 'rug', (r.w - 200) / 2, (r.h - 150) / 2, 0);
+    genPut(r, 'sofa3', (r.w - 220) / 2, 0, 0) || genPut(r, 'sofa2', (r.w - 160) / 2, 0, 0);
+    genPut(r, 'tv', (r.w - 180) / 2, r.h - 45, 180);
+    genPut(r, 'coffee', (r.w - 100) / 2, (r.h - 60) / 2, 0);
+    genPut(r, 'armchair', r.w - 90, (r.h - 85) / 2, 90);
+    genPut(r, 'side', 0, (r.h - 45) / 2, 270);
+    genPut(r, 'console', 0, r.h - 35, 180);
+  }
+  function furnishKitchen(r) {
+    var x = 0;
+    ['counter', 'sink', 'stove'].forEach(function (k) {
+      var f = BY_KEY[k];
+      if (x + f.w <= r.w && genPut(r, k, x, 0, 0)) x += f.w;
+    });
+    genPut(r, 'fridge', r.w - 70, 0, 0) || genPut(r, 'fridge', r.w - 70, r.h - 70, 180);
+  }
+  function furnishBath(r) {
+    genPut(r, 'bath', 0, 0, 0) || genPut(r, 'shower', 0, 0, 0);
+    genPut(r, 'wc', r.w - 40, r.h - 65, 180);
+    genPut(r, 'basin', r.w - 60, 0, 0) || genPut(r, 'basin', 0, r.h - 45, 180);
+  }
+  function furnishDining(r) {
+    var t = genPut(r, 'dtable4', (r.w - 120) / 2, (r.h - 80) / 2, 0);
+    if (t) chairsAround(t, r);
+  }
+  function furnishOfficeRoom(r) {
+    var d = genPut(r, 'desk', (r.w - 140) / 2, 0, 0);
+    if (d) genPut(r, 'deskchair', d.x + 40, 73, 180);
+    genPut(r, 'files', r.w - 45, r.h - 50, 180) || genPut(r, 'files', r.w - 45, 0, 0);
+    genPut(r, 'bookcase', 0, r.h - 30, 180) || genPut(r, 'bookcase', 0, 0, 0);
+  }
+  function furnishMeeting(r) {
+    var t = genPut(r, 'meeting', (r.w - 240) / 2, (r.h - 110) / 2, 0);
+    if (t) chairsAround(t, r);
+  }
+  function furnishReceptionRoom(r) {
+    genPut(r, 'reception', (r.w - 200) / 2, 0, 0) || genPut(r, 'reception', (r.w - 200) / 2, r.h - 80, 180);
+    genPut(r, 'lobby', (r.w - 180) / 2, r.h - 85, 180) || genPut(r, 'lobby', 0, (r.h - 85) / 2, 270);
+    genPut(r, 'printer', r.w - 60, 0, 0);
+  }
+  function furnishStudio(r) {
+    genPut(r, 'bed160', 0, 0, 0, 160, 200);
+    genPut(r, 'ward2', r.w - 120, 0, 0);
+    genPut(r, 'sofa2', r.w - 160, r.h - 90, 180);
+    genPut(r, 'coffee', r.w - 160, r.h - 200, 0);
+    genPut(r, 'kunit', 0, r.h - 60, 0);
+    genPut(r, 'sink', 60, r.h - 60, 0);
+  }
+  function furnishByKind(r) {
+    if (r.kind === 'bed') furnishBedroom(r, r.name.indexOf('رئيسية') >= 0);
+    else if (r.kind === 'living') furnishLiving(r);
+    else if (r.kind === 'kitchen') furnishKitchen(r);
+    else if (r.kind === 'bath') furnishBath(r);
+    else if (r.kind === 'dining') furnishDining(r);
+    else if (r.kind === 'office') furnishOfficeRoom(r);
+    else if (r.kind === 'meeting') furnishMeeting(r);
+    else if (r.kind === 'reception') furnishReceptionRoom(r);
+    else if (r.kind === 'studio') furnishStudio(r);
+  }
+
+  function genFlatRooms(o) {
+    var rooms = [];
+    if (o.living) rooms.push(roomSpec('صالة', 'living', 5.2, 4.4));
+    if (o.dining) rooms.push(roomSpec('سفرة', 'dining', 3.8, 3.2));
+    if (o.kitchen) rooms.push(roomSpec('مطبخ', 'kitchen', 3.6, 2.8));
+    for (var b = 0; b < o.beds; b++) {
+      rooms.push(roomSpec(b === 0 ? 'أوضة النوم الرئيسية' : 'أوضة نوم ' + (b + 1), 'bed', b === 0 ? 4.6 : 4.0, 3.8));
+    }
+    for (var i = 0; i < o.baths; i++) rooms.push(roomSpec(o.baths > 1 ? 'حمام ' + (i + 1) : 'حمام', 'bath', 2.4, 1.9));
+    rooms.push(roomSpec('طرقة', 'hall', 3.2, 1.5));
+    return rooms;
+  }
+
+  function generate() {
+    var kind = gen.kind;
+    var floors = [];
+    var f, i, rooms;
+    if (kind === 'studio') {
+      floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: [roomSpec('استوديو', 'studio', 6, 4.6)] });
+    } else if (kind === 'living') {
+      floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: [
+        roomSpec('صالة', 'living', 6.2, 4.8),
+        roomSpec('ريسبشن', 'living', 4.8, 4.2)
+      ] });
+    } else if (kind === 'office') {
+      rooms = [];
+      if (gen.reception) rooms.push(roomSpec('استقبال', 'reception', 4.8, 3.8));
+      if (gen.meeting) rooms.push(roomSpec('قاعة اجتماعات', 'meeting', 5.2, 4.2));
+      for (i = 0; i < gen.offices; i++) rooms.push(roomSpec(gen.offices > 1 ? 'مكتب ' + (i + 1) : 'مكتب', 'office', 3.8, 3.4));
+      rooms.push(roomSpec('حمام', 'bath', 2.4, 1.9));
+      floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: rooms });
+    } else if (kind === 'flat') {
+      floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: genFlatRooms(gen) });
+    } else if (kind === 'villa') {
+      floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: genFlatRooms(gen) });
+      var upper = Math.max(1, gen.floors - 1);
+      var per = Math.ceil(gen.beds / upper);
+      for (f = 1; f < gen.floors; f++) {
+        rooms = [];
+        for (i = 0; i < per; i++) {
+          var idx = (f - 1) * per + i;
+          if (idx >= gen.beds) break;
+          rooms.push(roomSpec(idx === 0 ? 'أوضة النوم الرئيسية' : 'أوضة نوم ' + (idx + 1), 'bed', idx === 0 ? 4.6 : 4.0, 3.8));
+        }
+        rooms.push(roomSpec('حمام', 'bath', 2.4, 1.9));
+        rooms.push(roomSpec('طرقة', 'hall', 3.2, 1.5));
+        floors.push({ id: uid('f'), name: FLOOR_NAMES[f] || ('دور ' + (f + 1)), rooms: rooms });
+      }
+    } else if (kind === 'tower') {
+      for (f = 0; f < gen.floors; f++) {
+        floors.push({ id: uid('f'), name: FLOOR_NAMES[f] || ('دور ' + (f + 1)), rooms: genFlatRooms(gen) });
+      }
+    }
+    floors.forEach(function (fl) {
+      genLayout(fl.rooms);
+      fl.rooms.forEach(function (r) { furnishByKind(r); });
+    });
+    return floors;
+  }
+
+  function runGenerate() {
+    var floors = generate();
+    state.floors = floors;
+    state.active = 0;
+    state.rooms = floors[0].rooms;
+    ui.sel = null;
+    ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+    closeGen();
+    updateSelBar();
+    renderFloors();
+    drawPlan();
+    save();
+    var items = 0;
+    floors.forEach(function (fl) { fl.rooms.forEach(function (r) { items += r.items.length; }); });
+    toast('التصميم جاهز: ' + floors.length + ' دور · ' + items + ' قطعة');
+  }
+
   /* ---------------- الأوض ---------------- */
   var dlgMode = 'new';
   function openRoomDialog(mode) {
@@ -1712,6 +2005,10 @@
   $('project-name').addEventListener('input', function () { state.project = this.value; save(); });
   $('btn-add-room').addEventListener('click', function () { openRoomDialog('new'); });
   $('btn-open-library').addEventListener('click', openLibrary);
+  $('btn-gen').addEventListener('click', openGen);
+  $('btn-close-gen').addEventListener('click', closeGen);
+  $('gen-backdrop').addEventListener('click', closeGen);
+  $('btn-gen-run').addEventListener('click', runGenerate);
   $('btn-export').addEventListener('click', exportPdf);
   $('btn-dialog-save').addEventListener('click', saveRoomDialog);
   $('btn-floor-save').addEventListener('click', saveFloorDialog);
