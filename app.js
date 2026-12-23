@@ -1466,6 +1466,7 @@
       if (cur.length && (r.ownRow || curW + r.w > target)) { rows.push(cur); cur = []; curW = 0; }
       cur.push(r);
       curW += r.w;
+      if (r.ownRow) { rows.push(cur); cur = []; curW = 0; }
     });
     if (cur.length) rows.push(cur);
     // لو الصف الأخير فيه أوضة واحدة، ضمّها للصف اللي قبله
@@ -2095,7 +2096,7 @@
     var p = newPage(PL.w, PL.h), g = p.g;
     g.fillStyle = '#1f6f4a';
     g.fillRect(PL.w - 70 - 70, 62, 70, 9);
-    txt(g, 'مخطط الشقة' + (multi ? ' — ' + floorName : ''), PL.w - 70, 140, { size: 40, weight: 700 });
+    var ttl = (floorName && floorName.indexOf('الدور') !== 0) ? floorName : 'الشقة';    txt(g, 'مخطط ' + ttl + (multi ? ' — ' + floorName : ''), PL.w - 70, 140, { size: 40, weight: 700 });
     var sub = (state.project ? state.project + '   ·   ' : '') + today();
     txt(g, sub, PL.w - 70, 184, { size: 21, color: '#6b6f68' });
     txt(g, 'إجمالي المساحة ' + fmt(totalArea()) + ' م²   ·   ' + rooms.length + ' أوضة',
@@ -2238,10 +2239,15 @@
     return out;
   }
 
+  function planLabel() {
+    var f0 = state.floors && state.floors[0];
+    var nm = f0 ? f0.name : '';
+    return (nm && nm.indexOf('الدور') !== 0) ? nm : 'الشقة';
+  }
   function footer(g, size, pageNo, totalPages) {
     g.strokeStyle = '#e3e0d8'; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(70, size.h - 96); g.lineTo(size.w - 70, size.h - 96); g.stroke();
-    txt(g, 'ahmod — تصميم الشقة بالمقاسات', 70, size.h - 56, { size: 20, color: '#8a8f84', align: 'left' });
+    txt(g, 'ahmod — تصميم ' + planLabel() + ' بالمقاسات', 70, size.h - 56, { size: 20, color: '#8a8f84', align: 'left' });
     txt(g, 'صفحة ' + pageNo + ' من ' + totalPages, size.w - 70, size.h - 56, { size: 20, color: '#8a8f84' });
   }
 
