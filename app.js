@@ -205,7 +205,250 @@
         if (state.floors && state.floors[state.active]) state.floors[state.active].rooms = state.rooms;
         localStorage.setItem(KEY, JSON.stringify(state));
       } catch (e) {}
+      syncProject();
     }, 120);
+  }
+  function saveNow() {
+    clearTimeout(saveTimer);
+    try {
+      if (state.floors && state.floors[state.active]) state.floors[state.active].rooms = state.rooms;
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch (e) {}
+    syncProject();
+  }
+
+  /* ---------------- المشاريع والحد المجاني ---------------- */
+  var PROJ_KEY = 'ahmod.projects.v1';
+  var META_KEY = 'ahmod.meta.v1';
+  var FREE_LIMIT = 3;
+
+  function readJSON(k, d) {
+    try { var r = localStorage.getItem(k); return r ? JSON.parse(r) : d; } catch (e) { return d; }
+  }
+  function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function projStore() {
+    var s = readJSON(PROJ_KEY, null);
+    if (!s || typeof s !== 'object' || !Array.isArray(s.list)) s = { list: [], activeId: null };
+    return s;
+  }
+  function writeProj(s) { writeJSON(PROJ_KEY, s); }
+  function metaStore() {
+    var m = readJSON(META_KEY, null);
+    if (!m || typeof m !== 'object') m = { used: 0, plan: 'free' };
+    if (typeof m.used !== 'number' || m.used < 0) m.used = 0;
+    if (m.plan !== 'pro') m.plan = 'free';
+    return m;
+  }
+  function writeMeta(m) { writeJSON(META_KEY, m); }
+  function isPro() { return metaStore().plan === 'pro'; }
+
+  function boardOf() {
+    return { floors: state.floors, active: state.active, project: state.project };
+  }
+  function blankBoard() {
+    return { floors: [{ id: uid('f'), name: FLOOR_NAMES[0], rooms: [] }], active: 0, project: '' };
+  }
+  function applyBoard(b) {
+    state.floors = (b && Array.isArray(b.floors) && b.floors.length) ? b.floors : blankBoard().floors;
+    state.floors.forEach(function (f, i) {
+      if (!f || typeof f !== 'object') f = state.floors[i] = {};
+      if (!Array.isArray(f.rooms)) f.rooms = [];
+      if (!f.id) f.id = uid('f');
+      if (!f.name) f.name = FLOOR_NAMES[i] || ('دور ' + (i + 1));
+    });
+    state.active = (b && typeof b.active === 'number' && b.active >= 0 && b.active < state.floors.length) ? b.active : 0;
+    state.project = (b && typeof b.project === 'string') ? b.project : '';
+    state.rooms = state.floors[state.active].rooms;
+  }
+  function activeProject() {
+    var s = projStore();
+    for (var i = 0; i < s.list.length; i++) if (s.list[i].id === s.activeId) return s.list[i];
+    return null;
+  }
+  function syncProject() {
+    var s = projStore();
+    if (!s.activeId) return;
+    var p = null;
+    for (var i = 0; i < s.list.length; i++) if (s.list[i].id === s.activeId) p = s.list[i];
+    if (!p) return;
+    p.board = boardOf();
+    if (state.project) p.name = state.project;
+    p.savedAt = Date.now();
+    writeProj(s);
+  }
+  function bootProjects() {
+    var s = projStore(), m = metaStore();
+    if (!s.list.length) {
+      var p = { id: uid('p'), name: state.project || 'مشروع 1', board: boardOf(), created: Date.now(), savedAt: Date.now() };
+      s.list.push(p);
+      s.activeId = p.id;
+      writeProj(s);
+      if (!m.used) { m.used = 1; writeMeta(m); }
+      return;
+    }
+    var act = null;
+    for (var i = 0; i < s.list.length; i++) if (s.list[i].id === s.activeId) act = s.list[i];
+    if (!act) { act = s.list[0]; s.activeId = act.id; writeProj(s); }
+    if (act && act.board) applyBoard(act.board);
+    if (!m.used) { m.used = Math.max(1, s.list.length); writeMeta(m); }
+  }
+
+  function projStats(b) {
+    var rooms = 0, items = 0;
+    ((b && b.floors) || []).forEach(function (f) {
+      (f.rooms || []).forEach(function (r) { rooms++; items += (r.items || []).length; });
+    });
+    return { rooms: rooms, items: items, floors: ((b && b.floors) || []).length };
+  }
+  function projDate(ts) {
+    if (!ts) return '';
+    try {
+      return new Date(ts).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
+    } catch (e) { return ''; }
+  }
+
+  function openProjects() {
+    syncProject();
+    renderProjects();
+    $('projects-backdrop').hidden = false;
+    $('projects-sheet').hidden = false;
+  }
+  function closeProjects() {
+    $('projects-backdrop').hidden = true;
+    $('projects-sheet').hidden = true;
+  }
+  function renderProjects() {
+    var s = projStore(), m = metaStore();
+    var note = $('plan-note');
+    note.innerHTML = '';
+    var nb = document.createElement('b');
+    if (isPro()) {
+      nb.textContent = 'اشتراك مفتوح — مشاريع بلا حد';
+      note.appendChild(nb);
+    } else {
+      nb.textContent = 'مستخدم ' + m.used + ' من ' + FREE_LIMIT + ' مشاريع';
+      note.appendChild(nb);
+      var sp = document.createElement('span');
+      sp.textContent = ' · الحد مش بيرجع لو مسحت';
+      note.appendChild(sp);
+    }
+    var box = $('proj-list');
+    box.innerHTML = '';
+    if (!s.list.length) {
+      var em = document.createElement('div');
+      em.className = 'lib-empty';
+      em.textContent = 'مفيش مشاريع مفتوحة. اضغط «+ مشروع جديد» لو ليك عندك مساحة.';
+      box.appendChild(em);
+    }
+    s.list.forEach(function (p) {
+      var st = projStats(p.board);
+      var row = document.createElement('div');
+      row.className = 'proj-row' + (p.id === s.activeId ? ' on' : '');
+      var main = document.createElement('button');
+      main.type = 'button';
+      main.className = 'proj-main';
+      var nm = document.createElement('span');
+      nm.className = 'proj-name';
+      nm.textContent = p.name || 'مشروع';
+      var mt = document.createElement('span');
+      mt.className = 'proj-meta';
+      mt.textContent = st.rooms + ' أوضة · ' + st.items + ' قطعة · ' + st.floors + ' دور · ' + projDate(p.savedAt);
+      main.appendChild(nm);
+      main.appendChild(mt);
+      main.addEventListener('click', function () { openProject(p.id); });
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'proj-del';
+      del.setAttribute('aria-label', 'حذف المشروع');
+      del.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>';
+      del.addEventListener('click', function (e) {
+        e.stopPropagation();
+        deleteProject(p.id);
+      });
+      row.appendChild(main);
+      row.appendChild(del);
+      box.appendChild(row);
+    });
+    var price = $('plan-price');
+    price.textContent = isPro()
+      ? 'الاشتراك شغال على الجهاز ده.'
+      : 'النسخة المجانية: ' + FREE_LIMIT + ' مشاريع كحد أقصى. الاشتراك 300 جنيه في الشهر = مشاريع بلا حد + PDF نضيف + شعار المكتب + حصر بالتكلفة.';
+  }
+
+  function newProject() {
+    var m = metaStore();
+    if (m.plan !== 'pro' && m.used >= FREE_LIMIT) { closeProjects(); showLimit(); return; }
+    syncProject();
+    m.used = m.used + 1;
+    writeMeta(m);
+    var s = projStore();
+    var p = { id: uid('p'), name: 'مشروع ' + m.used, board: blankBoard(), created: Date.now(), savedAt: Date.now() };
+    s.list.push(p);
+    s.activeId = p.id;
+    writeProj(s);
+    applyBoard(p.board);
+    state.project = p.name;
+    ui.sel = null;
+    ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+    $('project-name').value = p.name;
+    closeProjects();
+    updateSelBar();
+    renderFloors();
+    drawPlan();
+    saveNow();
+    toast('مشروع جديد · ' + m.used + ' من ' + FREE_LIMIT);
+  }
+  function openProject(id) {
+    if (id === projStore().activeId) { closeProjects(); return; }
+    syncProject();
+    var s = projStore(), p = null;
+    for (var i = 0; i < s.list.length; i++) if (s.list[i].id === id) p = s.list[i];
+    if (!p) return;
+    s.activeId = p.id;
+    writeProj(s);
+    applyBoard(p.board);
+    ui.sel = null;
+    ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+    $('project-name').value = state.project || '';
+    closeProjects();
+    updateSelBar();
+    renderFloors();
+    drawPlan();
+    saveNow();
+    toast('فتحت ' + (p.name || 'المشروع'));
+  }
+  function deleteProject(id) {
+    var s = projStore(), idx = -1;
+    for (var i = 0; i < s.list.length; i++) if (s.list[i].id === id) idx = i;
+    if (idx < 0) return;
+    var wasActive = (s.activeId === id);
+    var nm = s.list[idx].name || 'المشروع';
+    s.list.splice(idx, 1);
+    if (wasActive) {
+      s.activeId = s.list.length ? s.list[0].id : null;
+      writeProj(s);
+      applyBoard(s.list.length ? s.list[0].board : null);
+      ui.sel = null;
+      ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+      $('project-name').value = state.project || '';
+      updateSelBar();
+      renderFloors();
+      drawPlan();
+      saveNow();
+    } else {
+      writeProj(s);
+    }
+    renderProjects();
+    toast('اتمسح: ' + nm);
+  }
+
+  function showLimit() {
+    $('limit-backdrop').hidden = false;
+    $('limit-dialog').hidden = false;
+  }
+  function closeLimit() {
+    $('limit-backdrop').hidden = true;
+    $('limit-dialog').hidden = true;
   }
 
   function roomById(id) {
@@ -2379,6 +2622,12 @@
   $('gen-backdrop').addEventListener('click', closeGen);
   $('btn-gen-run').addEventListener('click', runGenerate);
   $('btn-export').addEventListener('click', exportPdf);
+  $('btn-projects').addEventListener('click', openProjects);
+  $('btn-close-projects').addEventListener('click', closeProjects);
+  $('projects-backdrop').addEventListener('click', closeProjects);
+  $('btn-new-project').addEventListener('click', newProject);
+  $('btn-limit-ok').addEventListener('click', closeLimit);
+  $('limit-backdrop').addEventListener('click', closeLimit);
   $('btn-dialog-save').addEventListener('click', saveRoomDialog);
   $('btn-floor-save').addEventListener('click', saveFloorDialog);
   $('btn-floor-cancel').addEventListener('click', closeFloorDialog);
@@ -2463,6 +2712,7 @@
   });
 
   /* ---------------- البداية ---------------- */
+  bootProjects();
   $('project-name').value = state.project || '';
   renderFloors();
   resizeCanvas();
