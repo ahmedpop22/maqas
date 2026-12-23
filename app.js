@@ -323,18 +323,29 @@
 
   /* تحويل إحداثيات */
   var view = { s: 1, ox: 0, oy: 0 };
+
+  function computeView(zoom, panX, panY) {
+    var r = currentRoom();
+    if (!r || !cw) return { s: 1, ox: 0, oy: 0 };
+    var padX = 34, padY = 34;
+    var base = Math.min((cw - padX * 2) / (r.w + WALL * 2), (ch - padY * 2) / (r.h + WALL * 2));
+    var s = base * zoom;
+    return {
+      s: s,
+      ox: (cw - (r.w + WALL * 2) * s) / 2 + WALL * s + panX,
+      oy: (ch - (r.h + WALL * 2) * s) / 2 + WALL * s + panY
+    };
+  }
+
   function fitView() {
     var r = currentRoom();
     if (!r || !cw) return;
-    var padX = 34, padY = 34;
-    var base = Math.min((cw - padX * 2) / (r.w + WALL * 2), (ch - padY * 2) / (r.h + WALL * 2));
-    view.s = base * ui.zoom;
-    var maxX = Math.max(0, ((r.w + WALL * 2) * view.s - cw) / 2 + 30);
-    var maxY = Math.max(0, ((r.h + WALL * 2) * view.s - ch) / 2 + 30);
+    var v0 = computeView(ui.zoom, 0, 0);
+    var maxX = Math.max(0, ((r.w + WALL * 2) * v0.s - cw) / 2 + 30);
+    var maxY = Math.max(0, ((r.h + WALL * 2) * v0.s - ch) / 2 + 30);
     ui.panX = Math.max(-maxX, Math.min(maxX, ui.panX));
     ui.panY = Math.max(-maxY, Math.min(maxY, ui.panY));
-    view.ox = (cw - (r.w + WALL * 2) * view.s) / 2 + WALL * view.s + ui.panX;
-    view.oy = (ch - (r.h + WALL * 2) * view.s) / 2 + WALL * view.s + ui.panY;
+    view = computeView(ui.zoom, ui.panX, ui.panY);
   }
   function toScreenX(x) { return view.ox + x * view.s; }
   function toScreenY(y) { return view.oy + y * view.s; }
@@ -377,14 +388,14 @@
     fitView();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#eeece4';
     ctx.fillRect(0, 0, cw, ch);
 
     var X = toScreenX(0), Y = toScreenY(0), W = r.w * view.s, H = r.h * view.s;
     var wallPx = WALL * view.s;
 
     // أرضية الأوضة
-    ctx.fillStyle = '#fdfcf8';
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(X, Y, W, H);
 
     // شبكة خفيفة كل 25 سم
@@ -437,7 +448,7 @@
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.direction = 'rtl';
     var tw = ctx.measureText(txt).width;
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#eeece4';
     ctx.fillRect(X + W / 2 - tw / 2 - 4, yb - fs * .8, tw + 8, fs * 1.6);
     ctx.fillStyle = '#5d6358';
     ctx.fillText(txt, X + W / 2, yb);
@@ -451,7 +462,7 @@
     ctx.save();
     ctx.translate(xl, Y + H / 2);
     ctx.rotate(-Math.PI / 2);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#eeece4';
     ctx.fillRect(-tw2 / 2 - 4, -fs * .8, tw2 + 8, fs * 1.6);
     ctx.fillStyle = '#5d6358';
     ctx.fillText(txt2, 0, 0);
@@ -523,8 +534,13 @@
       var a = pointers[ids[0]], b = pointers[ids[1]];
       var d = Math.hypot(a.x - b.x, a.y - b.y);
       if (gesture.d0 > 0) {
+        var wx = (gesture.cx - view.ox) / view.s;
+        var wy = (gesture.cy - view.oy) / view.s;
         var z = gesture.z0 * (d / gesture.d0);
-        ui.zoom = Math.max(0.7, Math.min(6, z));
+        ui.zoom = Math.max(0.7, Math.min(4, z));
+        var v = computeView(ui.zoom, 0, 0);
+        ui.panX = gesture.cx - v.ox - wx * v.s;
+        ui.panY = gesture.cy - v.oy - wy * v.s;
         drawPlan();
       }
       return;
@@ -573,7 +589,7 @@
 
   canvas.addEventListener('wheel', function (e) {
     e.preventDefault();
-    ui.zoom = Math.max(0.7, Math.min(6, ui.zoom * (e.deltaY < 0 ? 1.12 : 0.9)));
+    ui.zoom = Math.max(0.7, Math.min(4, ui.zoom * (e.deltaY < 0 ? 1.12 : 0.9)));
     drawPlan();
   }, { passive: false });
 
@@ -1120,7 +1136,7 @@
 
   $('btn-open-library').addEventListener('click', openLibrary);
   $('btn-zoom-in').addEventListener('click', function () {
-    ui.zoom = Math.min(6, ui.zoom * 1.35); drawPlan();
+    ui.zoom = Math.min(4, ui.zoom * 1.35); drawPlan();
   });
   $('btn-zoom-out').addEventListener('click', function () {
     ui.zoom = Math.max(0.7, ui.zoom / 1.35); drawPlan();
