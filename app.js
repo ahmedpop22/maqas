@@ -502,7 +502,26 @@
     ctx.clearRect(0, 0, cw, ch);
     ctx.fillStyle = '#eeece4';
     ctx.fillRect(0, 0, cw, ch);
-    if (!state.rooms.length) return;
+    if (!state.rooms.length) {
+      var bx = 26, by = cw * .34, bw = cw - 52, bh = Math.min(210, ch * .34);
+      ctx.save();
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = '#c9c5b7';
+      ctx.lineWidth = 2;
+      roundRect(ctx, bx, by, bw, bh, 16);
+      ctx.stroke();
+      ctx.restore();
+      ctx.direction = 'rtl';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#8d8a7e';
+      ctx.font = '700 17px "Segoe UI",Tahoma,system-ui,sans-serif';
+      ctx.fillText('ابدأ بأول أوضة', cw / 2, by + bh / 2 - 16);
+      ctx.font = '400 13px "Segoe UI",Tahoma,system-ui,sans-serif';
+      ctx.fillStyle = '#a5a294';
+      ctx.fillText('اضغط «+ أوضة» واكتب الطول والعرض بالمتر', cw / 2, by + bh / 2 + 12);
+      return;
+    }
 
     var s = view.s;
 
