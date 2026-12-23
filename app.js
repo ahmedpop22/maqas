@@ -2,8 +2,13 @@
 (function () {
   'use strict';
 
-  var WALL = 12;        // سمك الحيطة بالسنتيمتر
-  var GRID = 25;        // شبكة الرسم
+  /* ---------------- الوحدات (موثقة) ----------------
+     وحدة الإحداثيات الواحدة = ١ سنتيمتر بالظبط.
+     كل المقاسات في المكتبة بالسنتيمتر، والمساحات بتتحسب (سم/100)² = متر مربع.
+     الشبكة = ١٠ سم حقيقية، واللزق كله على مضاعفات ٥ أو ١٠ سم — مفيش كسور. */
+  var UNIT_CM = 1;      // ١ وحدة = ١ سم
+  var WALL = 12;        // سمك الحيطة الخارجية (سم)
+  var GRID = 10;        // شبكة الرسم = ١٠ سم
   var ST_T = 12;        // سمك الحيطة الداخلية الافتراضي (سم)
   var SNAP = 15;        // لزق في الحيطة
   var MIN_SIZE = 20;
@@ -1386,8 +1391,30 @@
     }
     return null;
   }
-  function area(r) { return (r.w / 100) * (r.h / 100); }
+  function area(r) { return (r.w * UNIT_CM / 100) * (r.h * UNIT_CM / 100); }
+  /* اختبار داخلي إن الرسم مقياسي بالظبط (١ وحدة = ١ سم) */
+  function metricTest() {
+    var out = [];
+    function chk(name, got, want, tol) {
+      var t = (tol == null) ? 1e-9 : tol;
+      out.push({ name: name, got: got, want: want, pass: Math.abs(got - want) <= t });
+    }
+    var bed = BY_KEY['bed160'] || { w: 160, h: 200 };
+    chk('سرير 160×200 — العرض (سم)', bed.w * UNIT_CM, 160, 0);
+    chk('سرير 160×200 — الطول (سم)', bed.h * UNIT_CM, 200, 0);
+    chk('سرير 160×200 — العرض (م)', bed.w * UNIT_CM / 100, 1.6);
+    chk('سرير 160×200 — الطول (م)', bed.h * UNIT_CM / 100, 2.0);
+    var wall = { x1: 0, y1: 0, x2: 500, y2: 0, t: 12 };
+    chk('حيطة 5 م — الطول (سم)', wallLen(wall) * UNIT_CM, 500, 0);
+    chk('حيطة 5 م — الطول (م)', wallLen(wall) * UNIT_CM / 100, 5.0);
+    var room = { w: 350, h: 400 };
+    chk('أوضة 3.50×4.00 — المساحة (م²)', area(room), 14.0);
+    chk('مقياس 1:50 — حيطة 5 م على الورق (سم)', (500 * scalePx(50)) / PX_PER_MM / 10, 10.0, 1e-6);
+    chk('مقياس 1:100 — حيطة 5 م على الورق (سم)', (500 * scalePx(100)) / PX_PER_MM / 10, 5.0, 1e-6);
+    return out;
+  }
   function fmt(n) { return (Math.round(n * 100) / 100).toString(); }
+  function fmt2(n) { return (Math.round(n * 100) / 100).toFixed(2); }
   function totalArea() { var t = 0; state.rooms.forEach(function (r) { t += area(r); }); return t; }
 
   var $ = function (id) { return document.getElementById(id); };
@@ -3794,10 +3821,10 @@
   }
 
   /* ---------------- رسم الشقة كاملة (للطباعة) ---------------- */
-  function drawFlat(g, box) {
+  function drawFlat(g, box, fixedScale) {
     var bb = bounds();
     var pad = 46;
-    var s = Math.min((box.w - pad * 2) / (bb.w + WALL * 2), (box.h - pad * 2) / (bb.h + WALL * 2));
+    var s = fixedScale || Math.min((box.w - pad * 2) / (bb.w + WALL * 2), (box.h - pad * 2) / (bb.h + WALL * 2));
     var ox = box.x + (box.w - (bb.w + WALL * 2) * s) / 2 + WALL * s - bb.x * s;
     var oy = box.y + (box.h - (bb.h + WALL * 2) * s) / 2 + WALL * s - bb.y * s;
 
@@ -3842,7 +3869,7 @@
       g.direction = 'rtl';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      var label = r.name + ' · ' + fmt(r.w / 100) + '×' + fmt(r.h / 100) + ' م';
+      var label = r.name + ' · ' + fmt2(r.w / 100) + '×' + fmt2(r.h / 100) + ' م · ' + fmt2(area(r)) + ' م²';
       var ft = fitText(g, label, W - 16, fsW, 700);
       var cy = oy + (r.y + tagWorldY(r)) * s;
       g.lineJoin = 'round';
@@ -3872,7 +3899,7 @@
     g.beginPath(); g.moveTo(X2, yb); g.lineTo(X2 + W2, yb); g.stroke();
     g.beginPath(); g.moveTo(X2, yb - 6); g.lineTo(X2, yb + 6); g.stroke();
     g.beginPath(); g.moveTo(X2 + W2, yb - 6); g.lineTo(X2 + W2, yb + 6); g.stroke();
-    var t1 = fmt(bb2.w / 100) + ' م';
+    var t1 = fmt2(bb2.w / 100) + ' م';
     var t1w = g.measureText(t1).width;
     g.fillStyle = '#ffffff';
     g.fillRect(X2 + W2 / 2 - t1w / 2 - 6, yb - dfs * .8, t1w + 12, dfs * 1.6);
@@ -3884,7 +3911,7 @@
     g.save();
     g.translate(xl, Y2 + H2 / 2);
     g.rotate(-Math.PI / 2);
-    var t2 = fmt(bb2.h / 100) + ' م';
+    var t2 = fmt2(bb2.h / 100) + ' م';
     var t2w = g.measureText(t2).width;
     g.fillStyle = '#ffffff';
     g.fillRect(-t2w / 2 - 6, -dfs * .8, t2w + 12, dfs * 1.6);
@@ -4179,8 +4206,40 @@
   }
 
   var pdfStruct = null;
-  var PL = { w: 1754, h: 1240 };   // A4 عرضي 150dpi
+  var PL = { w: 1754, h: 1240 };   // A4 عرضي 150dpi (297×210 مم)
   var PP = { w: 1240, h: 1754 };   // A4 طولي 150dpi
+  var PX_PER_MM = PL.w / 297;      // ≈ 5.9057 بكسل لكل ملليمتر على الورق
+  function scalePx(den) { return PX_PER_MM * (10 / den); }   // بكسل لكل سم في العالم عند مقياس 1:den
+
+  /* شريط مقياس مطبوع: كل مربع = ١ متر حقيقي على الورق */
+  function drawScaleBar(g, box, s, sLabel) {
+    if (!s) return;
+    var maxM = 5;
+    while (maxM > 1 && maxM * 100 * s > box.w * 0.42) maxM--;
+    var unit = 100 * s;                      // عرض ١ متر بالبكسل
+    var x0 = box.x + 24;
+    var y0 = box.y + box.h - 26;
+    var hBar = 9;
+    g.save();
+    g.strokeStyle = '#4b5046'; g.lineWidth = 1.2;
+    for (var m = 0; m < maxM; m++) {
+      g.fillStyle = (m % 2 === 0) ? '#4b5046' : '#ffffff';
+      g.fillRect(x0 + m * unit, y0, unit, hBar);
+      g.strokeRect(x0 + m * unit, y0, unit, hBar);
+    }
+    g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.font = '600 16px "Segoe UI",Tahoma,system-ui,sans-serif';
+    g.fillStyle = '#4b5046';
+    for (var k = 0; k <= maxM; k++) {
+      g.fillText(String(k), x0 + k * unit, y0 + hBar + 4);
+    }
+    g.textAlign = 'right';
+    g.textBaseline = 'bottom';
+    g.font = '600 17px "Segoe UI",Tahoma,system-ui,sans-serif';
+    g.fillStyle = '#6b6f68';
+    g.fillText('متر · المقياس ' + sLabel, x0 + maxM * unit, y0 - 6);
+    g.restore();
+  }
 
   function planPage(fl, floorName, multi, pageNo, totalPages) {
     var rooms = (fl && fl.rooms) ? fl.rooms : [];
@@ -4193,11 +4252,29 @@
     var ttl = (floorName && floorName.indexOf('الدور') !== 0) ? floorName : 'الشقة';    txt(g, 'مخطط ' + ttl + (multi ? ' — ' + floorName : ''), PL.w - 70, 140, { size: 40, weight: 700 });
     var sub = (state.project ? state.project + '   ·   ' : '') + today();
     txt(g, sub, PL.w - 70, 184, { size: 21, color: '#6b6f68' });
-    txt(g, 'إجمالي المساحة ' + fmt(totalArea()) + ' م²   ·   ' + rooms.length + ' أوضة',
+    txt(g, 'إجمالي المساحة ' + fmt2(totalArea()) + ' م²   ·   ' + rooms.length + ' أوضة',
       PL.w - 70, 216, { size: 21, color: '#6b6f68' });
     g.strokeStyle = '#e3e0d8'; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(70, 244); g.lineTo(PL.w - 70, 244); g.stroke();
-    drawFlat(g, { x: 70, y: 264, w: PL.w - 140, h: PL.h - 264 - 110 });
+
+    // مقياس رسم حقيقي: 1:50 ولو مش داخل 1:100
+    var bbP = bounds();
+    var box = { x: 70, y: 264, w: PL.w - 140, h: PL.h - 264 - 110 };
+    var needW = (bbP.w + WALL * 2), needH = (bbP.h + WALL * 2);
+    var margin = 96;
+    var sUse, sLabel;
+    if (needW * scalePx(50) <= box.w - margin && needH * scalePx(50) <= box.h - margin) {
+      sUse = scalePx(50); sLabel = '1:50';
+    } else if (needW * scalePx(100) <= box.w - margin && needH * scalePx(100) <= box.h - margin) {
+      sUse = scalePx(100); sLabel = '1:100';
+    } else {
+      sUse = Math.min((box.w - margin) / needW, (box.h - margin) / needH);
+      sLabel = 'بدون مقياس';
+    }
+    txt(g, 'المقياس ' + sLabel, PL.w - 70, 246, { size: 19, color: '#6b6f68' });
+
+    drawFlat(g, box, sUse);
+    drawScaleBar(g, box, sUse, sLabel);
     footer(g, PL, pageNo, totalPages);
     pdfStruct = null;
     state.rooms = prev;
@@ -4220,7 +4297,7 @@
       if (multi) {
         var fa = 0;
         f.rooms.forEach(function (r) { fa += area(r); });
-        rows.push({ t: 'f', name: f.name, meta: f.rooms.length + ' أوضة · ' + fmt(fa) + ' م²' });
+        rows.push({ t: 'f', name: f.name, meta: f.rooms.length + ' أوضة · ' + fmt2(fa) + ' م²' });
       }
       f.rooms.forEach(function (r) {
         rows.push({ t: 'r', name: r.name, dims: fmt(r.w / 100) + ' × ' + fmt(r.h / 100) + ' م', area: fmt(area(r)) + ' م²' });
@@ -4644,6 +4721,23 @@
   });
 
   /* ---------------- البداية ---------------- */
+  if (qs && qs.get('test') === '1') {
+    var res = metricTest();
+    var box = document.createElement('div');
+    box.style.cssText = 'position:fixed;inset:0;z-index:999;background:#f7f5f0;padding:14px;overflow:auto;font-family:system-ui,Tahoma,sans-serif;direction:rtl';
+    var html = '<h3 style="margin:0 0 10px">اختبار المقاسات — ١ وحدة = ١ سم</h3>';
+    var pass = 0;
+    res.forEach(function (t) {
+      if (t.pass) pass++;
+      html += '<div style="background:#fff;border:1px solid ' + (t.pass ? '#cbe0d4' : '#f0d9d3') + ';border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px">'
+        + '<b style="color:' + (t.pass ? '#1f6f4a' : '#a8341f') + '">' + (t.pass ? '✓' : '✗') + '</b> '
+        + t.name + '<div style="color:#6b6f68;direction:ltr;text-align:right;font-size:12px">got ' + t.got + ' · want ' + t.want + '</div></div>';
+    });
+    html += '<div style="font-weight:700;margin-top:8px;color:' + (pass === res.length ? '#1f6f4a' : '#a8341f') + '">' + pass + ' / ' + res.length + ' ناجح</div>';
+    box.innerHTML = html;
+    document.body.appendChild(box);
+    return;
+  }
   if (viewSlug) {
     enterViewMode(viewSlug);
     trackVisit();
