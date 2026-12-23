@@ -4,6 +4,7 @@
 
   var WALL = 12;        // سمك الحيطة بالسنتيمتر
   var GRID = 25;        // شبكة الرسم
+  var ST_T = 12;        // سمك الحيطة الداخلية الافتراضي (سم)
   var SNAP = 15;        // لزق في الحيطة
   var MIN_SIZE = 20;
 
@@ -174,7 +175,7 @@
   var KEY = 'ahmod.v2';
   var FLOOR_NAMES = ['الدور الأرضي', 'الدور الأول', 'الدور الثاني', 'الدور الثالث', 'الدور الرابع', 'الروف', 'البدروم'];
   var state = load();
-  var ui = { sel: null, mode: 'furn', cat: 'bed', q: '', zoom: 1, panX: 0, panY: 0, dragging: null };
+  var ui = { sel: null, mode: 'furn', cat: 'bed', q: '', zoom: 1, panX: 0, panY: 0, dragging: null, wallTool: 'wall' };
 
   function uid(p) { return (p || 'id') + Math.random().toString(36).slice(2, 8); }
   function load() {
@@ -190,6 +191,9 @@
     d.floors.forEach(function (f, i) {
       if (!f || typeof f !== 'object') f = d.floors[i] = {};
       if (!Array.isArray(f.rooms)) f.rooms = [];
+      if (!Array.isArray(f.walls)) f.walls = [];
+      if (!Array.isArray(f.openings)) f.openings = [];
+      if (!Array.isArray(f.columns)) f.columns = [];
       if (!f.id) f.id = uid('f');
       if (!f.name) f.name = FLOOR_NAMES[i] || ('دور ' + (i + 1));
     });
@@ -247,13 +251,16 @@
     return { floors: state.floors, active: state.active, project: state.project };
   }
   function blankBoard() {
-    return { floors: [{ id: uid('f'), name: FLOOR_NAMES[0], rooms: [] }], active: 0, project: '' };
+    return { floors: [{ id: uid('f'), name: FLOOR_NAMES[0], rooms: [], walls: [], openings: [], columns: [] }], active: 0, project: '' };
   }
   function applyBoard(b) {
     state.floors = (b && Array.isArray(b.floors) && b.floors.length) ? b.floors : blankBoard().floors;
     state.floors.forEach(function (f, i) {
       if (!f || typeof f !== 'object') f = state.floors[i] = {};
       if (!Array.isArray(f.rooms)) f.rooms = [];
+      if (!Array.isArray(f.walls)) f.walls = [];
+      if (!Array.isArray(f.openings)) f.openings = [];
+      if (!Array.isArray(f.columns)) f.columns = [];
       if (!f.id) f.id = uid('f');
       if (!f.name) f.name = FLOOR_NAMES[i] || ('دور ' + (i + 1));
     });
@@ -1267,17 +1274,19 @@
     var fam = lib.fam || 'table';
     var x = ox + it.x * s, y = oy + it.y * s, w = it.w * s, h = it.h * s;
     var back = Math.round(((it.rot || 0) % 360) / 90) % 4;
-    var fill = sel ? '#d3e9dd' : '#eef1ec';
-    var line = sel ? '#1f6f4a' : '#767d72';
-    var detail = sel ? '#b3d8c5' : '#dadfd5';
-    var dark = sel ? '#2c7d59' : '#a3a99e';
+    var fill = sel ? '#d3e9dd' : '#f3f5f0';
+    var line = sel ? '#1f6f4a' : '#5b6459';
+    var detail = sel ? '#a9d3bd' : '#b6c0b2';
+    var dark = sel ? '#2c7d59' : '#7c8678';
+    // سُمك الخطوط بيتحرك مع حجم القطعة: تفاصيل واضحة على الموبايل ومش بتبقى نقطة في الـPDF
+    var LW = Math.max(1, Math.min(2.8, Math.min(w, h) * .045));
 
     g.save();
     g.lineJoin = 'round';
     g.lineCap = 'round';
     g.strokeStyle = line;
     g.fillStyle = fill;
-    g.lineWidth = sel ? 2 : 1.3;
+    g.lineWidth = sel ? Math.max(2.2, LW) : LW;
 
     if (fam === 'rug' || fam === 'rug_round') {
       g.setLineDash([7, 5]);
@@ -1286,11 +1295,11 @@
       g.lineWidth = 1.6;
       if (fam === 'rug_round') {
         ellipse(g, x + w / 2, y + h / 2, w / 2, h / 2); g.fill(); g.stroke();
-        g.lineWidth = 1;
+        g.lineWidth = Math.max(.9, LW * .72);
         ellipse(g, x + w / 2, y + h / 2, w / 2 - 6, h / 2 - 6); g.stroke();
       } else {
         roundRect(g, x, y, w, h, 4); g.fill(); g.stroke();
-        g.lineWidth = 1;
+        g.lineWidth = Math.max(.9, LW * .72);
         roundRect(g, x + 5, y + 5, w - 10, h - 10, 3); g.stroke();
       }
       g.restore();
@@ -1305,7 +1314,7 @@
       // المخدات
       var gap = Math.max(2, Math.min(hb.w, hb.h) * .12);
       g.fillStyle = sel ? '#f2fbf6' : '#fbfbf8';
-      g.strokeStyle = dark; g.lineWidth = .9;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.85, LW * .65);
       if (hb.w >= hb.h) {
         var n = hb.w > 70 ? 2 : 1;
         var pw = (hb.w - gap * (n + 1)) / n;
@@ -1322,7 +1331,7 @@
         }
       }
       // خط البطانية
-      g.strokeStyle = dark; g.lineWidth = 1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
       g.beginPath();
       if (back === 0) { g.moveTo(x + 3, y + h * .66); g.lineTo(x + w - 3, y + h * .66); }
       else if (back === 2) { g.moveTo(x + 3, y + h * .34); g.lineTo(x + w - 3, y + h * .34); }
@@ -1362,7 +1371,7 @@
         }
         // خطوط المقاعد
         var seats = lib.seats || 1;
-        g.strokeStyle = dark; g.lineWidth = .9;
+        g.strokeStyle = dark; g.lineWidth = Math.max(.85, LW * .65);
         if (seats > 1) {
           for (var k = 1; k < seats; k++) {
             g.beginPath();
@@ -1384,7 +1393,7 @@
       // المقعد
       roundRect(g, x, y, w, h, rad); g.fill(); g.stroke();
       if (m > 15 && st !== 'stool') {
-        g.strokeStyle = detail; g.lineWidth = 1;
+        g.strokeStyle = detail; g.lineWidth = Math.max(.9, LW * .72);
         roundRect(g, x + m * .09, y + m * .09, w - m * .18, h - m * .18, Math.max(2, rad * .7));
         g.stroke();
       }
@@ -1392,7 +1401,7 @@
       if (st !== 'stool') {
         var bt = Math.max(2.6, Math.min(m * (st === 'plastic' ? .2 : .26), 16));
         var bb = edgeBox(x, y, w, h, back, bt);
-        g.fillStyle = dark; g.strokeStyle = line; g.lineWidth = 1;
+        g.fillStyle = dark; g.strokeStyle = line; g.lineWidth = Math.max(.9, LW * .72);
         roundRect(g, bb.x, bb.y, bb.w, bb.h, Math.min(3, bt * .45)); g.fill(); g.stroke();
       }
       // مساند جانبية (كرسي بمسند / كرسي مكتب)
@@ -1413,7 +1422,7 @@
       // قاعدة كرسي المكتب بخمس عجل
       if (st === 'office' && m > 20) {
         var ocx = x + w / 2, ocy = y + h / 2, orad = Math.min(w, h) * .3;
-        g.strokeStyle = dark; g.lineWidth = 1;
+        g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
         g.beginPath();
         for (var oq = 0; oq < 5; oq++) {
           var oa = oq * Math.PI * 2 / 5 - Math.PI / 2;
@@ -1427,16 +1436,40 @@
       g.fillStyle = fill; g.strokeStyle = line;
     } else if (fam === 'table' || fam === 'desk') {
       roundRect(g, x, y, w, h, Math.min(4, Math.min(w, h) * .08)); g.fill(); g.stroke();
-      g.strokeStyle = dark; g.lineWidth = 1;
-      roundRect(g, x + Math.min(w, h) * .12, y + Math.min(w, h) * .12, w - Math.min(w, h) * .24, h - Math.min(w, h) * .24, 2);
+      var ins = Math.min(w, h) * .12;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
+      roundRect(g, x + ins, y + ins, w - ins * 2, h - ins * 2, 2);
       g.stroke();
+      if (fam === 'desk') {
+        // بلوك الدرج على الجهة الخلفية
+        var dr = edgeBox(x + 2, y + 2, w - 4, h - 4, back, Math.max(8, Math.min(w, h) * .26));
+        g.fillStyle = detail;
+        g.fillRect(dr.x, dr.y, dr.w, dr.h);
+        g.strokeStyle = line; g.lineWidth = Math.max(.9, LW * .72);
+        g.strokeRect(dr.x, dr.y, dr.w, dr.h);
+        // كرسي المكتب قدام المكتب
+        var chs = Math.max(9, Math.min(48 * s, Math.min(w, h) * .5));
+        var fb = (back + 2) % 4;
+        var ccx = x + w / 2, ccy = y + h / 2;
+        if (fb === 0) ccy = y - chs * .55; else if (fb === 2) ccy = y + h + chs * .55;
+        else if (fb === 1) ccx = x + w + chs * .55; else ccx = x - chs * .55;
+        g.fillStyle = fill; g.strokeStyle = line; g.lineWidth = Math.max(.9, LW * .75);
+        roundRect(g, ccx - chs / 2, ccy - chs / 2, chs, chs, Math.min(4, chs * .18));
+        g.fill(); g.stroke();
+        g.fillStyle = dark;
+        var bw2 = Math.max(2, chs * .18);
+        if (fb === 0) g.fillRect(ccx - chs / 2, ccy + chs / 2 - bw2, chs, bw2);
+        else if (fb === 2) g.fillRect(ccx - chs / 2, ccy - chs / 2, chs, bw2);
+        else if (fb === 1) g.fillRect(ccx - chs / 2, ccy - chs / 2, bw2, chs);
+        else g.fillRect(ccx + chs / 2 - bw2, ccy - chs / 2, bw2, chs);
+      }
     } else if (fam === 'dtable') {
       roundRect(g, x, y, w, h, 4); g.fill(); g.stroke();
-      g.strokeStyle = dark; g.lineWidth = 1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
       roundRect(g, x + 4, y + 4, w - 8, h - 8, 2); g.stroke();
       var cs = Math.max(6, Math.min(45 * s, Math.min(w, h) * .32));
       var gap2 = Math.max(2, 4 * s);
-      g.fillStyle = fill; g.strokeStyle = line; g.lineWidth = 1.1;
+      g.fillStyle = fill; g.strokeStyle = line; g.lineWidth = Math.max(1, LW * .8);
       var n = it.realChairs ? 0 : (lib.chairs || 4);
       var perSide = n === 0 ? 0 : (n >= 6 ? 2 : 1);
       var idx;
@@ -1454,7 +1487,7 @@
     else if (fam === 'ward') {
       roundRect(g, x, y, w, h, 3); g.fill(); g.stroke();
       var doors = lib.doors || 2;
-      g.strokeStyle = dark; g.lineWidth = 1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
       var horiz = w >= h;
       for (var d = 1; d < doors; d++) {
         g.beginPath();
@@ -1462,11 +1495,23 @@
         else { var dy = y + h * d / doors; g.moveTo(x + 2, dy); g.lineTo(x + w - 2, dy); }
         g.stroke();
       }
+      // خط التعليق (متقطع) جوه الدولاب
+      g.strokeStyle = dark; g.setLineDash([4, 3]); g.lineWidth = Math.max(.9, LW * .72);
+      g.beginPath();
+      if (horiz) { g.moveTo(x + 3, y + h * .5); g.lineTo(x + w - 3, y + h * .5); }
+      else { g.moveTo(x + w * .5, y + 3); g.lineTo(x + w * .5, y + h - 3); }
+      g.stroke();
+      g.setLineDash([]);
+      // مقابض الضلف
       g.fillStyle = dark;
-      g.fillRect(x + w * .5 - 1.5, y + h - 5, 3, 2);
+      for (var dq = 0; dq < doors; dq++) {
+        var cxd = horiz ? x + w * (dq + .5) / doors : x + w * .5;
+        var cyd = horiz ? y + h * .5 : y + h * (dq + .5) / doors;
+        g.fillRect(cxd - 1.5, cyd - 1.5, 3, 3);
+      }
     } else if (fam === 'drawers') {
       roundRect(g, x, y, w, h, 3); g.fill(); g.stroke();
-      g.strokeStyle = dark; g.lineWidth = 1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
       var rows = h > w ? 3 : 2;
       for (var r2 = 1; r2 < rows; r2++) {
         g.beginPath();
@@ -1486,7 +1531,7 @@
       g.fillRect(sc.x, sc.y, sc.w, sc.h);
     } else if (fam === 'shelf') {
       roundRect(g, x, y, w, h, 2); g.fill(); g.stroke();
-      g.strokeStyle = dark; g.lineWidth = 1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
       for (var l = 1; l <= 3; l++) {
         g.beginPath();
         if (w >= h) { var ly = y + h * l / 4; g.moveTo(x + 2, ly); g.lineTo(x + w - 2, ly); }
@@ -1497,51 +1542,51 @@
       g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h);
       var fr = edgeBox(x, y, w, h, (back + 2) % 4, Math.max(3, Math.min(w, h) * .18));
       g.fillStyle = detail; g.fillRect(fr.x, fr.y, fr.w, fr.h);
-      g.strokeStyle = dark; g.lineWidth = 1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
       g.strokeRect(fr.x + 1, fr.y + 1, Math.max(0, fr.w - 2), Math.max(0, fr.h - 2));
     } else if (fam === 'ksink') {
       g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h);
       g.fillStyle = detail;
       roundRect(g, x + w * .12, y + h * .16, w * .76, h * .62, 3); g.fill();
-      g.strokeStyle = dark; g.lineWidth = 1.1; g.stroke();
+      g.strokeStyle = dark; g.lineWidth = Math.max(1, LW * .8); g.stroke();
       g.fillStyle = dark;
       ellipse(g, x + w * .5, y + h * .14, Math.max(1.5, w * .04), Math.max(1.5, h * .05)); g.fill();
     } else if (fam === 'stove') {
       g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h);
-      g.strokeStyle = dark; g.lineWidth = 1.1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(1, LW * .8);
       var rr = Math.min(w, h) * .17;
       [[.3, .3], [.7, .3], [.3, .7], [.7, .7]].forEach(function (p) {
         ellipse(g, x + w * p[0], y + h * p[1], rr, rr); g.stroke();
       });
     } else if (fam === 'fridge') {
       roundRect(g, x, y, w, h, 3); g.fill(); g.stroke();
-      g.strokeStyle = dark; g.lineWidth = 1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
       g.beginPath(); g.moveTo(x + 2, y + h * .42); g.lineTo(x + w - 2, y + h * .42); g.stroke();
       g.fillStyle = dark;
       g.fillRect(x + w - 6, y + h * .18, 2, Math.max(4, h * .16));
     } else if (fam === 'washer') {
       roundRect(g, x, y, w, h, 3); g.fill(); g.stroke();
-      g.strokeStyle = dark; g.lineWidth = 1.2;
+      g.strokeStyle = dark; g.lineWidth = Math.max(1, LW * .85);
       var rad = Math.min(w, h) * .34;
       ellipse(g, x + w / 2, y + h / 2, rad, rad); g.stroke();
-      g.lineWidth = 1;
+      g.lineWidth = Math.max(.9, LW * .72);
       ellipse(g, x + w / 2, y + h / 2, rad * .55, rad * .55); g.stroke();
     } else if (fam === 'bath') {
       roundRect(g, x, y, w, h, Math.min(8, Math.min(w, h) * .3)); g.fill(); g.stroke();
-      g.strokeStyle = dark; g.lineWidth = 1.1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(1, LW * .8);
       roundRect(g, x + w * .06, y + h * .12, w * .88, h * .76, Math.min(10, h * .3)); g.stroke();
       g.fillStyle = dark;
       ellipse(g, x + w * .88, y + h * .5, Math.max(1.5, w * .015), Math.max(1.5, w * .015)); g.fill();
     } else if (fam === 'shower') {
       g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h);
-      g.strokeStyle = dark; g.lineWidth = 1; g.setLineDash([4, 4]);
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72); g.setLineDash([4, 4]);
       g.strokeRect(x + w * .1, y + h * .1, w * .8, h * .8);
       g.setLineDash([]);
       g.fillStyle = dark;
       ellipse(g, x + w * .5, y + h * .5, Math.max(1.6, w * .05), Math.max(1.6, w * .05)); g.fill();
     } else if (fam === 'basin') {
       roundRect(g, x, y, w, h, 4); g.fill(); g.stroke();
-      g.strokeStyle = dark; g.lineWidth = 1.1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(1, LW * .8);
       ellipse(g, x + w / 2, y + h * .55, w * .3, h * .28); g.stroke();
       g.fillStyle = dark;
       ellipse(g, x + w / 2, y + h * .14, Math.max(1.4, w * .035), Math.max(1.4, h * .04)); g.fill();
@@ -1554,7 +1599,7 @@
       var by = vert ? y + h * .3 : y + h * .18;
       var bw = vert ? w * .64 : w * .4;
       var bh = vert ? h * .62 : h * .64;
-      g.strokeStyle = line; g.lineWidth = 1.3;
+      g.strokeStyle = line; g.lineWidth = Math.max(1.05, LW * .9);
       ellipse(g, bx + bw / 2, by + bh / 2, bw / 2, bh / 2); g.fill(); g.stroke();
     } else if (fam === 'reception') {
       roundRect(g, x, y, w, h, Math.min(10, h * .18)); g.fill(); g.stroke();
@@ -1568,17 +1613,17 @@
     } else if (fam === 'partition') {
       g.fillStyle = 'rgba(150,165,155,.26)';
       roundRect(g, x, y, w, h, 2); g.fill();
-      g.setLineDash([6, 4]); g.strokeStyle = line; g.lineWidth = 1.2;
+      g.setLineDash([6, 4]); g.strokeStyle = line; g.lineWidth = Math.max(1, LW * .85);
       roundRect(g, x, y, w, h, 2); g.stroke();
       g.setLineDash([]);
     } else if (fam === 'rtable') {
       ellipse(g, x + w / 2, y + h / 2, w / 2, h / 2); g.fill(); g.stroke();
-      g.strokeStyle = dark; g.lineWidth = 1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
       ellipse(g, x + w / 2, y + h / 2, w / 2 - Math.min(w, h) * .12, h / 2 - Math.min(w, h) * .12); g.stroke();
     } else if (fam === 'lamp') {
       var lr = Math.min(w, h) / 2;
       ellipse(g, x + w / 2, y + h / 2, lr, lr); g.fill(); g.stroke();
-      g.strokeStyle = dark; g.lineWidth = 1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
       for (var li = 0; li < 8; li++) {
         var la = li * Math.PI / 4;
         g.beginPath();
@@ -1589,10 +1634,10 @@
     } else if (fam === 'strip') {
       g.fillStyle = 'rgba(246,232,178,.7)';
       roundRect(g, x, y, w, h, Math.max(1, h / 2)); g.fill();
-      g.strokeStyle = '#c9b878'; g.lineWidth = 1; g.stroke();
+      g.strokeStyle = '#c9b878'; g.lineWidth = Math.max(.9, LW * .72); g.stroke();
     } else if (fam === 'curtain') {
       g.fillStyle = 'rgba(214,206,232,.55)';
-      g.strokeStyle = '#9d93b8'; g.lineWidth = 1.2;
+      g.strokeStyle = '#9d93b8'; g.lineWidth = Math.max(1, LW * .85);
       g.beginPath();
       var amp = Math.max(1.5, Math.min(w, h) * .45);
       var steps = Math.max(4, Math.round(w / 18));
@@ -1613,7 +1658,7 @@
     } else if (fam === 'plant') {
       var pr = Math.min(w, h) / 2;
       ellipse(g, x + w / 2, y + h / 2, pr * .62, pr * .62); g.fill(); g.stroke();
-      g.strokeStyle = '#6f9b6a'; g.lineWidth = 1.1;
+      g.strokeStyle = '#6f9b6a'; g.lineWidth = Math.max(1, LW * .8);
       for (var pi = 0; pi < 6; pi++) {
         var pa = pi * Math.PI / 3 + .3;
         g.beginPath();
@@ -1625,10 +1670,10 @@
     } else if (fam === 'art') {
       g.fillStyle = 'rgba(180,196,214,.5)';
       roundRect(g, x, y, w, h, 2); g.fill();
-      g.strokeStyle = line; g.lineWidth = 1.1; g.stroke();
+      g.strokeStyle = line; g.lineWidth = Math.max(1, LW * .8); g.stroke();
     } else if (fam === 'stairs') {
       roundRect(g, x, y, w, h, 2); g.fill(); g.stroke();
-      g.strokeStyle = dark; g.lineWidth = 1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
       var nS = Math.max(4, Math.round(h / 28));
       for (var si = 1; si < nS; si++) {
         var sy2 = y + h * si / nS;
@@ -1638,13 +1683,13 @@
       g.beginPath(); g.moveTo(x + w / 2 - 5, y + 16); g.lineTo(x + w / 2, y + 9); g.lineTo(x + w / 2 + 5, y + 16); g.stroke();
     } else if (fam === 'box') {
       roundRect(g, x, y, w, h, Math.min(5, Math.min(w, h) * .2)); g.fill(); g.stroke();
-      g.strokeStyle = dark; g.lineWidth = 1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
       roundRect(g, x + w * .22, y + h * .22, w * .56, h * .56, 2); g.stroke();
     } else if (fam === 'camera') {
       roundRect(g, x + w * .1, y + h * .2, w * .8, h * .55, Math.min(4, w * .08)); g.fill(); g.stroke();
       g.fillStyle = detail;
       ellipse(g, x + w * .5, y + h * .47, w * .17, w * .17); g.fill();
-      g.strokeStyle = dark; g.lineWidth = 1.1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(1, LW * .8);
       ellipse(g, x + w * .5, y + h * .47, w * .17, w * .17); g.stroke();
       ellipse(g, x + w * .5, y + h * .47, w * .07, w * .07); g.stroke();
       g.beginPath();
@@ -1652,11 +1697,29 @@
       g.moveTo(x + w * .5, y + h * .75); g.lineTo(x + w * .8, y + h * .95);
       g.moveTo(x + w * .5, y + h * .75); g.lineTo(x + w * .5, y + h * .97);
       g.stroke();
+    } else if (fam === 'mic') {
+      // ميكروفون: رأس بشكل كبسولة + شبكة + قاعدة
+      var mw = Math.min(w, h);
+      g.strokeStyle = line; g.fillStyle = fill;
+      g.lineWidth = LW;
+      roundRect(g, x + w * .5 - mw * .26, y + h * .12, mw * .52, mw * .5, mw * .26);
+      g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
+      for (var mg = 1; mg <= 3; mg++) {
+        g.beginPath();
+        g.moveTo(x + w * .5 - mw * .18, y + h * .12 + mw * .5 * mg / 4);
+        g.lineTo(x + w * .5 + mw * .18, y + h * .12 + mw * .5 * mg / 4);
+        g.stroke();
+      }
+      g.beginPath();
+      g.moveTo(x + w * .5, y + h * .62); g.lineTo(x + w * .5, y + h * .82);
+      g.moveTo(x + w * .5 - mw * .22, y + h * .88); g.lineTo(x + w * .5 + mw * .22, y + h * .88);
+      g.stroke();
     } else if (fam === 'light') {
       var lt = Math.min(w, h);
       g.fillStyle = 'rgba(246,226,150,.85)';
       roundRect(g, x + lt * .28, y + lt * .28, lt * .44, lt * .44, 3); g.fill();
-      g.strokeStyle = '#b99b3f'; g.lineWidth = 1.1;
+      g.strokeStyle = '#b99b3f'; g.lineWidth = Math.max(1, LW * .8);
       roundRect(g, x + lt * .28, y + lt * .28, lt * .44, lt * .44, 3); g.stroke();
       g.strokeStyle = dark;
       g.beginPath();
@@ -1666,7 +1729,7 @@
     } else if (fam === 'cyclo') {
       g.fillStyle = 'rgba(176,190,206,.75)';
       g.fillRect(x, y, w, h);
-      g.strokeStyle = '#8b97a6'; g.lineWidth = 1.2;
+      g.strokeStyle = '#8b97a6'; g.lineWidth = Math.max(1, LW * .85);
       g.strokeRect(x, y, w, h);
       g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2;
       g.beginPath();
@@ -1675,7 +1738,7 @@
       g.stroke();
     } else if (fam === 'monitors') {
       roundRect(g, x, y, w, h, 3); g.fill(); g.stroke();
-      g.strokeStyle = dark; g.lineWidth = 1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
       var mw = (w - 12) / 4;
       for (var mi = 0; mi < 4; mi++) {
         g.fillStyle = sel ? '#9dc9b2' : '#cfd4cb';
@@ -1684,7 +1747,7 @@
       }
     } else if (fam === 'printer') {
       roundRect(g, x, y, w, h, 4); g.fill(); g.stroke();
-      g.strokeStyle = dark; g.lineWidth = 1;
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
       roundRect(g, x + w * .18, y + h * .16, w * .64, h * .32, 2); g.stroke();
       g.beginPath();
       g.moveTo(x + w * .24, y + h * .62); g.lineTo(x + w * .76, y + h * .62);
@@ -1742,13 +1805,33 @@
     canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
   }
 
-  function bounds() {
+  function boundsRooms() {
     if (!state.rooms.length) return { x: 0, y: 0, w: 500, h: 400 };
+    var ra = Infinity, rb = Infinity, rc = -Infinity, rd = -Infinity;
+    state.rooms.forEach(function (r) {
+      ra = Math.min(ra, r.x); rb = Math.min(rb, r.y);
+      rc = Math.max(rc, r.x + r.w); rd = Math.max(rd, r.y + r.h);
+    });
+    return { x: ra, y: rb, w: Math.max(100, rc - ra), h: Math.max(100, rd - rb) };
+  }
+
+  function bounds() {
+    if (!state.rooms.length && !wallsArr().length) return { x: 0, y: 0, w: 500, h: 400 };
     var a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
     state.rooms.forEach(function (r) {
       a = Math.min(a, r.x); b = Math.min(b, r.y);
       c = Math.max(c, r.x + r.w); d = Math.max(d, r.y + r.h);
     });
+    // الحياط والأعمدة بتوسّع حدود الرسم عشان تبان كاملة
+    wallsArr().forEach(function (w) {
+      a = Math.min(a, w.x1, w.x2); b = Math.min(b, w.y1, w.y2);
+      c = Math.max(c, w.x1, w.x2); d = Math.max(d, w.y1, w.y2);
+    });
+    colsArr().forEach(function (k) {
+      a = Math.min(a, k.x - k.d / 2); b = Math.min(b, k.y - k.d / 2);
+      c = Math.max(c, k.x + k.d / 2); d = Math.max(d, k.y + k.d / 2);
+    });
+    if (!isFinite(a)) return { x: 0, y: 0, w: 500, h: 400 };
     return { x: a, y: b, w: Math.max(100, c - a), h: Math.max(100, d - b) };
   }
 
@@ -1975,6 +2058,21 @@
       paintOpenings(ctx, r, s, toScreenX, toScreenY, WALL * s);
     });
 
+    // 3ج) الحياط الداخلية والأعمدة والفتحات اليدوية
+    drawStruct(ctx, s, toScreenX, toScreenY, { sel: ui.sel });
+    if (gesture && gesture.type === 'drawWall') {
+      ctx.save();
+      ctx.strokeStyle = '#1f6f4a';
+      ctx.globalAlpha = .55;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = Math.max(6, ST_T * s);
+      ctx.beginPath();
+      ctx.moveTo(toScreenX(gesture.x0), toScreenY(gesture.y0));
+      ctx.lineTo(toScreenX(gesture.x1), toScreenY(gesture.y1));
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // 4) أسماء الأوض (علامة مائية تحت العفش)
     state.rooms.forEach(function (r) { drawRoomTag(r); });
 
@@ -2111,6 +2209,12 @@
       return;
     }
 
+    if (ui.mode === 'wall') {
+      if (!state.rooms.length) { toast('ابدأ بأول أوضة الأول'); return; }
+      wallToolDown(wx, wy);
+      return;
+    }
+
     var hit = hitItem(wx, wy);
     if (hit) {
       select({ type: 'item', id: hit.item.id, roomId: hit.room.id });
@@ -2161,6 +2265,15 @@
       rm.y = toWorldY(p.y) - gesture.dy;
       snapRoom(rm);
       drawPlan();
+    } else if (gesture.type === 'drawWall') {
+      var wx2 = toWorldX(p.x), wy2 = toWorldY(p.y);
+      if (Math.abs(wx2 - gesture.x0) >= Math.abs(wy2 - gesture.y0)) {
+        gesture.x1 = snapW(wx2); gesture.y1 = gesture.y0;
+      } else {
+        gesture.x1 = gesture.x0; gesture.y1 = snapW(wy2);
+      }
+      if (Math.hypot(gesture.x1 - gesture.x0, gesture.y1 - gesture.y0) > 10) gesture.moved = true;
+      drawPlan();
     } else if (gesture.type === 'pan') {
       var dx = p.x - gesture.x, dy = p.y - gesture.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) gesture.moved = true;
@@ -2179,6 +2292,15 @@
       return;
     }
     if (ids.length === 0) {
+      if (gesture && gesture.type === 'drawWall') {
+        var gw = gesture;
+        var gl = Math.hypot(gw.x1 - gw.x0, gw.y1 - gw.y0);
+        if (gl < 30) { gw.x1 = gw.x0 + 200; gw.y1 = gw.y0; }
+        gesture = null;
+        drawPlan();
+        openStDialog('wall', { x1: gw.x0, y1: gw.y0, x2: gw.x1, y2: gw.y1, t: ST_T });
+        return;
+      }
       if (gesture && (gesture.type === 'dragItem' || gesture.type === 'dragRoom') && gesture.moved) {
         if (gesture.type === 'dragItem' && snapChairToTable(gesture.item, gesture.room)) drawPlan();
         save();
@@ -3538,6 +3660,10 @@
     state.rooms.forEach(function (r) {
       paintOpenings(g, r, s, function (wx) { return ox + wx * s; }, function (wy) { return oy + wy * s; }, WALL * s);
     });
+    if (pdfStruct) {
+      drawStruct(g, s, function (wx) { return ox + wx * s; }, function (wy) { return oy + wy * s; },
+        { walls: pdfStruct.walls, openings: pdfStruct.openings, columns: pdfStruct.columns, ink: '#2f322c' });
+    }
 
     // اسم الأوضة (تحت العفش، عند الحافة السفلية)
     var fsW = Math.max(13, Math.min(26, s * 10));
@@ -3566,7 +3692,7 @@
     });
 
     // مقاس الشقة كله
-    var bb2 = bounds();
+    var bb2 = boundsRooms();
     var X2 = ox + bb2.x * s, Y2 = oy + bb2.y * s, W2 = bb2.w * s, H2 = bb2.h * s;
     var off = WALL * s + 26;
     var dfs = Math.max(14, Math.min(26, s * 12));
@@ -3599,6 +3725,269 @@
     g.restore();
   }
 
+
+  /* ---------------- الحياط الداخلية والفتحات والأعمدة ---------------- */
+  function floorNow() { return state.floors[state.active] || state.floors[0]; }
+  function wallsArr() { var f = floorNow(); if (!Array.isArray(f.walls)) f.walls = []; return f.walls; }
+  function opensArr() { var f = floorNow(); if (!Array.isArray(f.openings)) f.openings = []; return f.openings; }
+  function colsArr() { var f = floorNow(); if (!Array.isArray(f.columns)) f.columns = []; return f.columns; }
+  function wallLen(w) { return Math.hypot(w.x2 - w.x1, w.y2 - w.y1); }
+  function wallById(id) { var arr = wallsArr(); for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i]; return null; }
+  function snapW(v) { return Math.round(v / GRID) * GRID; }
+  function ptSeg(px, py, x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1;
+    var L2 = dx * dx + dy * dy;
+    var t = L2 ? ((px - x1) * dx + (py - y1) * dy) / L2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    var cx = x1 + t * dx, cy = y1 + t * dy;
+    return { d: Math.hypot(px - cx, py - cy), t: t };
+  }
+  function hitWall(wx, wy, tol) {
+    tol = tol || 22;
+    var best = null, bd = 1e9;
+    wallsArr().forEach(function (w) {
+      var p = ptSeg(wx, wy, w.x1, w.y1, w.x2, w.y2);
+      var dd = p.d - (w.t || ST_T) / 2;
+      if (dd < tol && dd < bd) { bd = dd; best = w; }
+    });
+    return best;
+  }
+  function hitCol(wx, wy) {
+    var best = null, bd = 1e9;
+    colsArr().forEach(function (c) {
+      var dd = Math.hypot(wx - c.x, wy - c.y) - (c.d || 30) / 2;
+      if (dd < 18 && dd < bd) { bd = dd; best = c; }
+    });
+    return best;
+  }
+  function hitOpening(wx, wy) {
+    var best = null, bd = 1e9;
+    opensArr().forEach(function (o) {
+      var w = wallById(o.wallId);
+      if (!w) return;
+      var ang = Math.atan2(w.y2 - w.y1, w.x2 - w.x1);
+      var cx = w.x1 + Math.cos(ang) * o.pos, cy = w.y1 + Math.sin(ang) * o.pos;
+      var dd = Math.hypot(wx - cx, wy - cy) - o.w / 2;
+      if (dd < 16 && dd < bd) { bd = dd; best = o; }
+    });
+    return best;
+  }
+
+  /* ترسم الحياط والفتحات والأعمدة — نفس الكود للشاشة وللـPDF */
+  function drawStruct(g, s, toX, toY, o) {
+    o = o || {};
+    var walls = o.walls || wallsArr();
+    var opens = o.openings || opensArr();
+    var cols = o.columns || colsArr();
+    var ink = o.ink || '#2f322c';
+    var lineInk = o.lineInk || '#8f968a';
+    var colInk = o.colInk || '#4a4f45';
+    var selW = (o.sel && o.sel.type === 'wall') ? o.sel.id : null;
+    var selC = (o.sel && o.sel.type === 'col') ? o.sel.id : null;
+
+    walls.forEach(function (w) {
+      var L = wallLen(w);
+      if (L < 1) return;
+      var ang = Math.atan2(w.y2 - w.y1, w.x2 - w.x1);
+      var T = Math.max(4, (w.t || ST_T) * s);
+      var Ls = L * s;
+      var ops = opens.filter(function (x) { return x.wallId === w.id; })
+        .sort(function (p1, p2) { return p1.pos - p2.pos; });
+      g.save();
+      g.translate(toX(w.x1), toY(w.y1));
+      g.rotate(ang);
+      g.fillStyle = (selW === w.id) ? '#1f6f4a' : ink;
+      var cur = 0;
+      ops.forEach(function (op) {
+        var a0 = Math.max(0, (op.pos - op.w / 2) * s);
+        var b0 = Math.min(Ls, (op.pos + op.w / 2) * s);
+        if (a0 > cur) g.fillRect(cur, -T / 2, a0 - cur, T);
+        cur = Math.max(cur, b0);
+      });
+      if (cur < Ls) g.fillRect(cur, -T / 2, Ls - cur, T);
+      ops.forEach(function (op) {
+        var a0 = Math.max(0, (op.pos - op.w / 2) * s);
+        var b0 = Math.min(Ls, (op.pos + op.w / 2) * s);
+        var ww = b0 - a0;
+        if (ww <= 1) return;
+        g.strokeStyle = lineInk;
+        g.lineWidth = Math.max(1, Math.min(1.8, T * .18));
+        if (op.kind === 'window') {
+          g.strokeStyle = '#5f7d72';
+          g.lineWidth = Math.max(1.4, Math.min(2.2, T * .16));
+          g.beginPath();
+          g.moveTo(a0, -T / 2); g.lineTo(b0, -T / 2);
+          g.moveTo(a0, T / 2); g.lineTo(b0, T / 2);
+          g.moveTo(a0, 0); g.lineTo(b0, 0);
+          g.moveTo(a0, -T / 2); g.lineTo(a0, T / 2);
+          g.moveTo(b0, -T / 2); g.lineTo(b0, T / 2);
+          g.stroke();
+        } else {
+          g.beginPath(); g.moveTo(a0, 0); g.lineTo(a0, -ww); g.stroke();
+          g.beginPath(); g.arc(a0, 0, ww, -Math.PI / 2, 0); g.stroke();
+        }
+      });
+      g.restore();
+    });
+
+    cols.forEach(function (c) {
+      var d = (c.d || 30) * s;
+      g.fillStyle = (selC === c.id) ? '#1f6f4a' : colInk;
+      if (c.shape === 'round') {
+        g.beginPath(); g.arc(toX(c.x), toY(c.y), d / 2, 0, Math.PI * 2); g.fill();
+      } else {
+        g.fillRect(toX(c.x) - d / 2, toY(c.y) - d / 2, d, d);
+      }
+    });
+  }
+
+  /* ---------------- دايلوج الحيطة/الباب/الشباك/العمود ---------------- */
+  var stEdit = null;
+  function chipSet(rowId, val) {
+    var row = $(rowId);
+    if (!row) return;
+    Array.prototype.forEach.call(row.children, function (b) {
+      b.classList.toggle('on', b.getAttribute('data-' + (rowId === 'st-dir' ? 'dir' : 'shape')) === val);
+    });
+  }
+  function chipVal(rowId) {
+    var row = $(rowId);
+    if (!row) return '';
+    var attr = (rowId === 'st-dir') ? 'data-dir' : 'data-shape';
+    for (var i = 0; i < row.children.length; i++) {
+      if (row.children[i].classList.contains('on')) return row.children[i].getAttribute(attr);
+    }
+    return row.children[0] ? row.children[0].getAttribute(attr) : '';
+  }
+  function stShow(ids) {
+    ['st-f-len', 'st-f-dir', 'st-f-thick', 'st-f-pos', 'st-f-size', 'st-f-shape'].forEach(function (id) {
+      var e = $(id); if (e) e.hidden = ids.indexOf(id) < 0;
+    });
+  }
+  function openStDialog(kind, data) {
+    stEdit = { kind: kind, id: data.id || null, data: data };
+    $('st-error').hidden = true;
+    $('btn-st-delete').hidden = !data.id;
+    if (kind === 'wall') {
+      $('st-title').textContent = data.id ? 'تعديل الحيطة' : 'حيطة جديدة';
+      stShow(['st-f-len', 'st-f-dir', 'st-f-thick']);
+      $('st-len-label').textContent = 'الطول (م)';
+      $('st-len').value = (wallLen(data) / 100).toFixed(2);
+      var horiz = Math.abs(data.x2 - data.x1) >= Math.abs(data.y2 - data.y1);
+      chipSet('st-dir', horiz ? 'h' : 'v');
+      $('st-thick').value = data.t || ST_T;
+    } else if (kind === 'door' || kind === 'window') {
+      $('st-title').textContent = (kind === 'door' ? 'باب' : 'شباك') + (data.id ? ' — تعديل' : ' جديد');
+      stShow(['st-f-len', 'st-f-pos']);
+      $('st-len-label').textContent = 'العرض (م)';
+      $('st-len').value = (data.w / 100).toFixed(2);
+      $('st-pos').value = (data.pos / 100).toFixed(2);
+    } else {
+      $('st-title').textContent = data.id ? 'تعديل العمود' : 'عمود جديد';
+      stShow(['st-f-size', 'st-f-shape']);
+      $('st-size').value = data.d || 30;
+      chipSet('st-shape', data.shape || 'sq');
+    }
+    $('st-backdrop').hidden = false;
+    $('st-dialog').hidden = false;
+  }
+  function closeStDialog() {
+    $('st-backdrop').hidden = true;
+    $('st-dialog').hidden = true;
+    stEdit = null;
+  }
+  function saveStDialog() {
+    if (!stEdit) return;
+    var kind = stEdit.kind, d = stEdit.data, err = $('st-error');
+    function num(id) { var v = parseFloat($(id).value); return isFinite(v) ? v : NaN; }
+    err.hidden = true;
+    if (kind === 'wall') {
+      var L = num('st-len');
+      if (!(L >= 0.2 && L <= 40)) { err.textContent = 'اكتب طول بين 0.2 و40 متر'; err.hidden = false; return; }
+      var th = num('st-thick'); if (!(th >= 6 && th <= 40)) th = ST_T;
+      var dir = chipVal('st-dir') || 'h';
+      var Lcm = Math.round(L * 100);
+      if (d.id) {
+        var ex = wallById(d.id);
+        if (ex) {
+          ex.t = Math.round(th);
+          if (dir === 'h') { ex.y2 = ex.y1; ex.x2 = ex.x1 + Lcm; }
+          else { ex.x2 = ex.x1; ex.y2 = ex.y1 + Lcm; }
+        }
+      } else {
+        var nw = { id: uid('w'), x1: d.x1, y1: d.y1, t: Math.round(th) };
+        if (dir === 'h') { nw.x2 = d.x1 + Lcm; nw.y2 = d.y1; }
+        else { nw.x2 = d.x1; nw.y2 = d.y1 + Lcm; }
+        wallsArr().push(nw);
+      }
+    } else if (kind === 'door' || kind === 'window') {
+      var wall = wallById(d.wallId);
+      if (!wall) { err.textContent = 'الحيطة مش موجودة'; err.hidden = false; return; }
+      var wd = num('st-len'), ps = num('st-pos');
+      if (!(wd >= 0.4 && wd <= 4)) { err.textContent = 'اكتب عرض بين 0.4 و4 متر'; err.hidden = false; return; }
+      if (!(ps >= 0)) ps = 0;
+      var wcm = Math.round(wd * 100), pcm = Math.round(ps * 100), WL = wallLen(wall);
+      if (pcm - wcm / 2 < 0) pcm = wcm / 2;
+      if (pcm + wcm / 2 > WL) pcm = WL - wcm / 2;
+      if (d.id) {
+        opensArr().forEach(function (o) { if (o.id === d.id) { o.pos = pcm; o.w = wcm; } });
+      } else {
+        opensArr().push({ id: uid('o'), wallId: wall.id, pos: pcm, w: wcm, kind: kind });
+      }
+    } else {
+      var sz = num('st-size');
+      if (!(sz >= 10 && sz <= 120)) { err.textContent = 'اكتب مقاس بين 10 و120 سم'; err.hidden = false; return; }
+      var shape = chipVal('st-shape') || 'sq';
+      if (d.id) {
+        colsArr().forEach(function (c) { if (c.id === d.id) { c.d = Math.round(sz); c.shape = shape; } });
+      } else {
+        colsArr().push({ id: uid('c'), x: d.x, y: d.y, d: Math.round(sz), shape: shape });
+      }
+    }
+    closeStDialog();
+    save(); drawPlan();
+    toast('اتحفظ');
+  }
+  function deleteSt() {
+    if (!stEdit || !stEdit.id) return;
+    var id = stEdit.id, kind = stEdit.kind;
+    if (kind === 'wall') {
+      var f = floorNow();
+      f.walls = wallsArr().filter(function (w) { return w.id !== id; });
+      f.openings = opensArr().filter(function (o) { return o.wallId !== id; });
+    } else if (kind === 'door' || kind === 'window') {
+      var f2 = floorNow();
+      f2.openings = opensArr().filter(function (o) { return o.id !== id; });
+    } else {
+      var f3 = floorNow();
+      f3.columns = colsArr().filter(function (c) { return c.id !== id; });
+    }
+    closeStDialog();
+    save(); drawPlan();
+    toast('اتمسح');
+  }
+  function wallToolDown(wx, wy) {
+    var t = ui.wallTool || 'wall';
+    if (t === 'wall') {
+      var hw = hitWall(wx, wy);
+      if (hw) { openStDialog('wall', hw); return; }
+      gesture = { type: 'drawWall', x0: snapW(wx), y0: snapW(wy), x1: snapW(wx), y1: snapW(wy), moved: false };
+      return;
+    }
+    if (t === 'door' || t === 'window') {
+      var eo = hitOpening(wx, wy);
+      if (eo) { openStDialog(eo.kind, eo); return; }
+      var w2 = hitWall(wx, wy, 45);
+      if (!w2) { toast('اضغط على حيطة عشان تحط ' + (t === 'door' ? 'الباب' : 'الشباك')); return; }
+      var pr = ptSeg(wx, wy, w2.x1, w2.y1, w2.x2, w2.y2);
+      openStDialog(t, { wallId: w2.id, pos: Math.round(pr.t * wallLen(w2)), w: t === 'door' ? 90 : 120 });
+      return;
+    }
+    var hc = hitCol(wx, wy);
+    if (hc) { openStDialog('column', hc); return; }
+    openStDialog('column', { x: snapW(wx), y: snapW(wy), d: 30, shape: 'sq' });
+  }
+
   /* ---------------- صفحات الـ PDF ---------------- */
   function newPage(w, h) {
     var c = document.createElement('canvas');
@@ -3621,12 +4010,15 @@
     return new Date().toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
   }
 
+  var pdfStruct = null;
   var PL = { w: 1754, h: 1240 };   // A4 عرضي 150dpi
   var PP = { w: 1240, h: 1754 };   // A4 طولي 150dpi
 
-  function planPage(rooms, floorName, multi, pageNo, totalPages) {
+  function planPage(fl, floorName, multi, pageNo, totalPages) {
+    var rooms = (fl && fl.rooms) ? fl.rooms : [];
     var prev = state.rooms;
     state.rooms = rooms;
+    pdfStruct = { walls: (fl && fl.walls) || [], openings: (fl && fl.openings) || [], columns: (fl && fl.columns) || [] };
     var p = newPage(PL.w, PL.h), g = p.g;
     g.fillStyle = '#1f6f4a';
     g.fillRect(PL.w - 70 - 70, 62, 70, 9);
@@ -3639,6 +4031,7 @@
     g.beginPath(); g.moveTo(70, 244); g.lineTo(PL.w - 70, 244); g.stroke();
     drawFlat(g, { x: 70, y: 264, w: PL.w - 140, h: PL.h - 264 - 110 });
     footer(g, PL, pageNo, totalPages);
+    pdfStruct = null;
     state.rooms = prev;
     return { c: p.c, w: 841.89, h: 595.28, pw: PL.w, ph: PL.h };
   }
@@ -3844,7 +4237,7 @@
     var n = 1;
     state.floors.forEach(function (f) {
       if (!f.rooms || !f.rooms.length) return;
-      out.push(planPage(f.rooms, f.name, multi, n, totalPages));
+      out.push(planPage(f, f.name, multi, n, totalPages));
       n++;
     });
     var sum = summaryPages(n, totalPages);
@@ -3971,16 +4364,46 @@
   $('btn-zoom-out').addEventListener('click', function () { ui.zoom = Math.max(0.6, ui.zoom / 1.35); drawPlan(); });
   $('btn-fit').addEventListener('click', function () { ui.zoom = 1; ui.panX = 0; ui.panY = 0; drawPlan(); });
 
-  ['furn', 'room'].forEach(function (m) {
-    $('btn-mode-' + m).addEventListener('click', function () {
-      ui.mode = m;
-      $('btn-mode-furn').classList.toggle('on', m === 'furn');
-      $('btn-mode-room').classList.toggle('on', m === 'room');
-      $('mode-hint').textContent = m === 'room'
-        ? 'اسحب الأوضة من أي مكان جواها لتحريكها'
-        : 'اسحب العفش بإيدك. اضغط على الأوضة عشان تختارها.';
+  function setMode(m) {
+    ui.mode = m;
+    $('btn-mode-furn').classList.toggle('on', m === 'furn');
+    $('btn-mode-room').classList.toggle('on', m === 'room');
+    $('btn-mode-wall').classList.toggle('on', m === 'wall');
+    var wt = $('wall-tools');
+    if (wt) wt.hidden = (m !== 'wall');
+    if (m !== 'furn') select(null);
+    $('mode-hint').textContent = m === 'room'
+      ? 'اسحب الأوضة من أي مكان جواها لتحريكها'
+      : (m === 'wall' ? 'اسحب بإيدك لرسم حيطة، أو اختار باب/شباك/عمود من الشريط اللي تحت'
+        : 'اسحب العفش بإيدك. اضغط على الأوضة عشان تختارها.');
+  }
+  ['furn', 'room', 'wall'].forEach(function (m) {
+    var b = $('btn-mode-' + m);
+    if (b) b.addEventListener('click', function () { setMode(m); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#wall-tools [data-wt]'), function (b) {
+    b.addEventListener('click', function () {
+      ui.wallTool = b.getAttribute('data-wt');
+      Array.prototype.forEach.call(document.querySelectorAll('#wall-tools [data-wt]'), function (x) {
+        x.classList.toggle('on', x === b);
+      });
+      var hint = { wall: 'اسحب بإيدك لرسم حيطة، وبعدها اكتب الطول والاتجاه',
+        door: 'اضغط على أي حيطة عشان تحط باب في المكان اللي تختاره',
+        window: 'اضغط على أي حيطة عشان تحط شباك',
+        column: 'اضغط في المكان اللي عايز فيه عمود' };
+      $('mode-hint').textContent = hint[ui.wallTool] || '';
     });
   });
+  Array.prototype.forEach.call(document.querySelectorAll('#st-dir [data-dir], #st-shape [data-shape]'), function (b) {
+    b.addEventListener('click', function () {
+      var row = b.parentNode;
+      Array.prototype.forEach.call(row.children, function (x) { x.classList.toggle('on', x === b); });
+    });
+  });
+  if ($('btn-st-save')) $('btn-st-save').addEventListener('click', saveStDialog);
+  if ($('btn-st-cancel')) $('btn-st-cancel').addEventListener('click', closeStDialog);
+  if ($('st-backdrop')) $('st-backdrop').addEventListener('click', closeStDialog);
+  if ($('btn-st-delete')) $('btn-st-delete').addEventListener('click', deleteSt);
 
   $('btn-rotate').addEventListener('click', function () {
     var it = selItem(); if (!it) return;

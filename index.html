@@ -50,14 +50,23 @@
     <div class="mode-hint" id="mode-hint">اسحب العفش بإيدك. اضغط على الأوضة عشان تختارها.</div>
   </div>
 
+  <div class="wall-tools" id="wall-tools" hidden>
+    <button class="chip on" data-wt="wall" type="button">حيطة</button>
+    <button class="chip" data-wt="door" type="button">باب</button>
+    <button class="chip" data-wt="window" type="button">شباك</button>
+    <button class="chip" data-wt="column" type="button">عمود</button>
+  </div>
+
   <div class="toolbar">
     <button class="btn btn-outline" id="btn-add-room">+ أوضة</button>
     <button class="btn btn-primary" id="btn-open-library">+ عفش</button>
     <div class="mode-switch" role="group" aria-label="وضع التحريك">
       <button id="btn-mode-furn" class="on">عفش</button>
       <button id="btn-mode-room">أوض</button>
+      <button id="btn-mode-wall">حيط</button>
     </div>
   </div>
+
 </main>
 
 <!-- شريط الاختيار -->
@@ -169,6 +178,48 @@
   <button class="btn btn-primary btn-block" id="btn-login">تسجيل الدخول</button>
   <button class="btn btn-outline btn-block" id="btn-signup">حساب جديد</button>
   <button class="btn btn-ghost btn-block" id="btn-skip-login">كمّل من غير حساب (بيتحفظ على الجهاز)</button>
+</div>
+
+<!-- حيطة / باب / شباك / عمود -->
+<div class="dialog-backdrop" id="st-backdrop" hidden></div>
+<div class="dialog" id="st-dialog" hidden>
+  <h3 id="st-title">حيطة جديدة</h3>
+  <div id="st-f-len">
+    <label class="field-label" for="st-len" id="st-len-label">الطول (م)</label>
+    <input id="st-len" class="text-input num" type="number" inputmode="decimal" step="0.05" min="0.2" max="40" value="2">
+  </div>
+  <div id="st-f-dir" style="margin-top:12px">
+    <label class="field-label">الاتجاه</label>
+    <div class="chip-row" id="st-dir">
+      <button class="chip on" data-dir="h" type="button">أفقي →</button>
+      <button class="chip" data-dir="v" type="button">رأسي ↓</button>
+    </div>
+  </div>
+  <div id="st-f-thick" style="margin-top:12px">
+    <label class="field-label" for="st-thick">سُمك الحيطة (سم)</label>
+    <input id="st-thick" class="text-input num" type="number" inputmode="decimal" step="1" min="6" max="40" value="12">
+  </div>
+  <div id="st-f-pos" style="margin-top:12px">
+    <label class="field-label" for="st-pos">المسافة من أول الحيطة (م)</label>
+    <input id="st-pos" class="text-input num" type="number" inputmode="decimal" step="0.05" min="0" value="0.5">
+  </div>
+  <div id="st-f-size" style="margin-top:12px">
+    <label class="field-label" for="st-size">مقاس العمود (سم)</label>
+    <input id="st-size" class="text-input num" type="number" inputmode="decimal" step="5" min="10" max="120" value="30">
+  </div>
+  <div id="st-f-shape" style="margin-top:12px">
+    <label class="field-label">الشكل</label>
+    <div class="chip-row" id="st-shape">
+      <button class="chip on" data-shape="sq" type="button">مربع</button>
+      <button class="chip" data-shape="round" type="button">دائري</button>
+    </div>
+  </div>
+  <p class="dialog-error" id="st-error" hidden></p>
+  <div class="dialog-actions">
+    <button class="btn btn-ghost" id="btn-st-cancel">إلغاء</button>
+    <button class="btn btn-primary" id="btn-st-save">حفظ</button>
+  </div>
+  <button class="btn btn-danger-ghost" id="btn-st-delete" hidden>حذف</button>
 </div>
 
 <!-- ميزة الاشتراك -->
