@@ -1094,6 +1094,7 @@
     var nextNo2 = Math.max(1, Math.max(m.used || 0, projStore().list.length) + 1);
     m.used = nextNo2;
     writeMeta(m);
+    bp.rooms.forEach(function (r) { if (r.auto == null) r.auto = true; });
     var s = projStore();
     var p = {
       id: uid('p'), name: 'مخطط مرفوع ' + nextNo2,
@@ -2475,6 +2476,7 @@
   function autoOpeningsFloor(rooms) {
     if (!rooms || !rooms.length) return;
     rooms.forEach(function (r) {
+      if (r.auto === false) { r.doors = []; r.windows = []; return; }
       var nb = neighboursOf(r, rooms);
       var sides = ['n', 's', 'w', 'e'];
       var shared = sides.filter(function (s) { return nb[s].length > 0; });
@@ -2785,7 +2787,7 @@
     });
   }
   function moveOpening(op, wx, wy) {
-    var w = hitWall(wx, wy, 60);
+    var w = wallForPoint(wx, wy, 60);
     if (!w) return false;
     var pr = ptSeg(wx, wy, w.x1, w.y1, w.x2, w.y2);
     var L = wallLen(w);
@@ -3809,7 +3811,7 @@
 
   /* --- أدوات التوليد --- */
   function roomSpec(name, kind, wM, hM) {
-    return { id: uid('r'), name: name, kind: kind, w: Math.round(wM * 100), h: Math.round(hM * 100), x: 0, y: 0, items: [] };
+    return { id: uid('r'), name: name, kind: kind, w: Math.round(wM * 100), h: Math.round(hM * 100), x: 0, y: 0, items: [], auto: true };
   }
   function genFits(r, x, y, w, h) {
     if (x < -0.5 || y < -0.5 || x + w > r.w + 0.5 || y + h > r.h + 0.5) return false;
@@ -4371,7 +4373,7 @@
       save(); drawPlan(); updateSelBar();
       return;
     }
-    var nr = { id: uid('r'), name: name, w: W, h: H, x: 0, y: 0, items: [] };
+    var nr = { id: uid('r'), name: name, w: W, h: H, x: 0, y: 0, items: [], auto: false };
     placeRoom(nr);
     state.rooms.push(nr);
     closeOverlay();
@@ -4673,6 +4675,43 @@
     });
     return best;
   }
+  function roomEdgeAt(wx, wy, tol) {
+    tol = tol || 45;
+    var best = null, bd = 1e9;
+    state.rooms.forEach(function (r) {
+      [
+        { x1: r.x, y1: r.y, x2: r.x + r.w, y2: r.y },
+        { x1: r.x + r.w, y1: r.y, x2: r.x + r.w, y2: r.y + r.h },
+        { x1: r.x, y1: r.y + r.h, x2: r.x + r.w, y2: r.y + r.h },
+        { x1: r.x, y1: r.y, x2: r.x, y2: r.y + r.h }
+      ].forEach(function (e) {
+        var p = ptSeg(wx, wy, e.x1, e.y1, e.x2, e.y2);
+        if (p.d < tol && p.d < bd) { bd = p.d; best = e; }
+      });
+    });
+    return best;
+  }
+  function wallForPoint(wx, wy, tol) {
+    var w = hitWall(wx, wy, tol || 60);
+    if (w) return w;
+    var e = roomEdgeAt(wx, wy, tol || 60);
+    if (!e) return null;
+    var w2 = wallOnEdge(e);
+    if (!w2) {
+      w2 = { id: uid('w'), x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, t: ST_T };
+      wallsArr().push(w2);
+    }
+    return w2;
+  }
+  function wallOnEdge(e) {
+    var found = null;
+    wallsArr().forEach(function (k) {
+      var same = (Math.abs(k.x1 - e.x1) < 3 && Math.abs(k.y1 - e.y1) < 3 && Math.abs(k.x2 - e.x2) < 3 && Math.abs(k.y2 - e.y2) < 3)
+        || (Math.abs(k.x1 - e.x2) < 3 && Math.abs(k.y1 - e.y2) < 3 && Math.abs(k.x2 - e.x1) < 3 && Math.abs(k.y2 - e.y1) < 3);
+      if (same) found = k;
+    });
+    return found;
+  }
   function hitCol(wx, wy) {
     var best = null, bd = 1e9;
     colsArr().forEach(function (c) {
@@ -4900,8 +4939,8 @@
     if (t === 'door' || t === 'window') {
       var eo = hitOpening(wx, wy);
       if (eo) { openStDialog(eo.kind, eo); return; }
-      var w2 = hitWall(wx, wy, 45);
-      if (!w2) { toast('اضغط على حيطة عشان تحط ' + (t === 'door' ? 'الباب' : 'الشباك')); return; }
+      var w2 = wallForPoint(wx, wy, 45);
+      if (!w2) { toast('اضغط على حيطة أو على حافة أوضة عشان تحط ' + (t === 'door' ? 'الباب' : 'الشباك')); return; }
       var pr = ptSeg(wx, wy, w2.x1, w2.y1, w2.x2, w2.y2);
       openStDialog(t, { wallId: w2.id, pos: Math.round(pr.t * wallLen(w2)), w: t === 'door' ? 90 : 120 });
       return;
@@ -5440,8 +5479,8 @@
         x.classList.toggle('on', x === b);
       });
       var hint = { wall: 'اسحب بإيدك لرسم حيطة، وبعدها اكتب الطول والاتجاه',
-        door: 'اضغط على أي حيطة عشان تحط باب في المكان اللي تختاره',
-        window: 'اضغط على أي حيطة عشان تحط شباك',
+        door: 'اضغط على أي حيطة أو حافة أوضة عشان تحط باب في المكان اللي تختاره',
+        window: 'اضغط على أي حيطة أو حافة أوضة عشان تحط شباك',
         column: 'اضغط في المكان اللي عايز فيه عمود' };
       $('mode-hint').textContent = hint[ui.wallTool] || '';
     });
