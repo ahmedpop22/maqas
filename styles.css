@@ -130,7 +130,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:10px
 .sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .sheet-head .icon-btn{width:36px;height:36px;border-radius:11px;background:var(--surface);border:1px solid var(--line)}
 .sheet-head .icon-btn svg{stroke:var(--ink)}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none;position:relative;z-index:2;background:#fff;box-shadow:0 6px 10px -8px rgba(0,0,0,.18)}
 .chips::-webkit-scrollbar{display:none}
 .chip{
   flex:0 0 auto;padding:7px 14px;border-radius:999px;font-size:13.5px;font-weight:600;

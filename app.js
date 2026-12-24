@@ -2416,7 +2416,7 @@
 
   /* كاميرا حرة: المقياس ثابت والتحريك مش مربوط بحافة */
   var cam = { base: 1, fx: 250, fy: 200, zoom: 1, panX: 0, panY: 0 };
-  var ZMIN = 0.05, ZMAX = 6;
+  var ZMIN = 0.1, ZMAX = 6;
   function computeView() {
     var s = cam.base * cam.zoom;
     return { s: s, ox: cw / 2 - cam.fx * s + cam.panX, oy: ch / 2 - cam.fy * s + cam.panY };
