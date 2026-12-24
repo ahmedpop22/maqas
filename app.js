@@ -4700,13 +4700,17 @@
   function panelDragStart(f, ev, tile) {
     if (ev.pointerType === 'mouse' && ev.button !== 0) return;
     if (pDrag) pDrag.cleanup();
+    var isTouch = ev.pointerType !== 'mouse';
     var pd = {
-      f: f, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY,
-      lx: ev.clientX, ly: ev.clientY, tile: tile, armed: false, moved: false, timer: null
+      f: f, x0: ev.clientX, y0: ev.clientY, lx: ev.clientX, ly: ev.clientY,
+      tile: tile, armed: false, moved: false, timer: null
     };
     pDrag = pd;
     function cleanup() {
       if (pd.timer) { clearTimeout(pd.timer); pd.timer = null; }
+      tile.removeEventListener('touchmove', onMove);
+      tile.removeEventListener('touchend', onUp);
+      tile.removeEventListener('touchcancel', onCancel);
       document.removeEventListener('pointermove', onMove, true);
       document.removeEventListener('pointerup', onUp, true);
       document.removeEventListener('pointercancel', onCancel, true);
@@ -4714,6 +4718,10 @@
       if (pDrag === pd) pDrag = null;
     }
     pd.cleanup = cleanup;
+    function pos(e) {
+      var t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+      return t ? { x: t.clientX, y: t.clientY } : { x: e.clientX, y: e.clientY };
+    }
     function arm() {
       if (pDrag !== pd || pd.armed) return;
       if (f.kind === 'room') { cleanup(); return; }
@@ -4730,32 +4738,32 @@
       drawPlan();
     }
     function onMove(e) {
-      if (e.pointerId !== pd.id) return;
-      pd.lx = e.clientX; pd.ly = e.clientY;
+      var p = pos(e);
+      if (!p) return;
+      pd.lx = p.x; pd.ly = p.y;
       if (!pd.armed) {
-        if (Math.hypot(e.clientX - pd.x0, e.clientY - pd.y0) > 10) cleanup();
+        // المستخدم بيسكرول — منلغيش أي اختيار ونسيبه يسكرول طبيعي
+        if (Math.hypot(p.x - pd.x0, p.y - pd.y0) > 10) cleanup();
         return;
       }
-      pd.moved = true;
       if (e.cancelable) e.preventDefault();
+      pd.moved = true;
       var rect = canvas.getBoundingClientRect();
       if (ui.ghost) {
-        ui.ghost.x = toWorldX(e.clientX - rect.left);
-        ui.ghost.y = toWorldY(e.clientY - rect.top);
+        ui.ghost.x = toWorldX(p.x - rect.left);
+        ui.ghost.y = toWorldY(p.y - rect.top);
         drawPlan();
       }
     }
     function onUp(e) {
-      if (e.pointerId !== pd.id) return;
       var armed = pd.armed, moved = pd.moved;
       cleanup();
       closeOverlay();
-      if (armed && moved) { commitGhost({ x: ui.ghost.x, y: ui.ghost.y }); return; }
-      if (armed && !moved) { ui.ghost = null; showGhostBar(false); drawPlan(); }
+      if (armed && moved && ui.ghost) { commitGhost({ x: ui.ghost.x, y: ui.ghost.y }); return; }
+      if (armed) { ui.ghost = null; showGhostBar(false); drawPlan(); }
       if (Math.hypot(pd.lx - pd.x0, pd.ly - pd.y0) <= 10) panelTap(pd.f);
     }
     function onCancel(e) {
-      if (e.pointerId !== pd.id) return;
       var armed = pd.armed, moved = pd.moved;
       cleanup();
       closeOverlay();
@@ -4763,9 +4771,15 @@
       else if (armed) { ui.ghost = null; showGhostBar(false); drawPlan(); }
     }
     pd.timer = setTimeout(arm, 220);
-    document.addEventListener('pointermove', onMove, true);
-    document.addEventListener('pointerup', onUp, true);
-    document.addEventListener('pointercancel', onCancel, true);
+    if (isTouch) {
+      tile.addEventListener('touchmove', onMove, { passive: false });
+      tile.addEventListener('touchend', onUp);
+      tile.addEventListener('touchcancel', onCancel);
+    } else {
+      document.addEventListener('pointermove', onMove, true);
+      document.addEventListener('pointerup', onUp, true);
+      document.addEventListener('pointercancel', onCancel, true);
+    }
   }
   function drawGhost() {
     var g = ui.ghost;
