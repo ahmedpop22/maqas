@@ -2770,6 +2770,16 @@
     }
     return null;
   }
+  function wallRoom(w) {
+    var mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2, best = null, bd = 1e9;
+    state.rooms.forEach(function (r) {
+      var dx = Math.max(r.x - mx, 0, mx - (r.x + r.w));
+      var dy = Math.max(r.y - my, 0, my - (r.y + r.h));
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d < bd) { bd = d; best = r; }
+    });
+    return bd <= 30 ? best : null;
+  }
   function roomAttach(r) {
     var tol = 16;
     function onEdge(x, y) {
@@ -2935,11 +2945,27 @@
     }
     var hw = hitWall(wx, wy);
     if (hw) {
+      var wr = wallRoom(hw);
+      if (wr) {
+        select({ type: 'room', id: wr.id });
+        pushHistory();
+        gesture = { type: 'dragRoom', room: wr, dx: wx - wr.x, dy: wy - wr.y, moved: false, sx: p.x, sy: p.y,
+          ox: wr.x, oy: wr.y, attached: roomAttach(wr), wall: hw };
+        return;
+      }
       gesture = { type: 'wallTap', wall: hw, moved: false, sx: p.x, sy: p.y };
       return;
     }
+    // أي حتة جوه الأوضة (أرضية أو حيطة) بتحرّكها على طول
     var r2 = hitRoom(wx, wy);
-    if (r2) select({ type: 'room', id: r2.id }); else select(null);
+    if (r2) {
+      select({ type: 'room', id: r2.id });
+      pushHistory();
+      gesture = { type: 'dragRoom', room: r2, dx: wx - r2.x, dy: wy - r2.y, moved: false, sx: p.x, sy: p.y,
+        ox: r2.x, oy: r2.y, attached: roomAttach(r2) };
+      return;
+    }
+    select(null);
     gesture = { type: 'pan', x: p.x, y: p.y, moved: false };
   });
 
@@ -3063,6 +3089,12 @@
         } else {
           openStDialog('column', gg.col);
         }
+        return;
+      }
+      if (gesture && gesture.type === 'dragRoom' && !gesture.moved && gesture.wall) {
+        var gw2 = gesture;
+        gesture = null;
+        openStDialog('wall', gw2.wall);
         return;
       }
       if (gesture && (gesture.type === 'dragItem' || gesture.type === 'dragRoom') && gesture.moved) {
@@ -5935,6 +5967,31 @@
     toast('اتشالت');
   });
   $('btn-edit-room').addEventListener('click', function () { openRoomDialog('edit'); });
+  /* لف الأوضة ٩٠°: بنبدّل العرض والطول ونلف العفش جواها.
+     لو على الأوضة حيطة أو باب/شباك بنرفض، لأن الحيطة والفتحة مربوطين بإحداثيات. */
+  function rotateRoom90(r) {
+    var att = roomAttach(r);
+    var ids = att.walls.map(function (w) { return w.id; });
+    var hasOpen = opensArr().some(function (o) { return ids.indexOf(o.wallId) >= 0; });
+    if (att.walls.length || hasOpen) { toast('الأوضة عليها حيطة أو باب — امسحهم الأول وبعدين لفها'); return; }
+    pushHistory();
+    var oldW = r.w, oldH = r.h;
+    r.w = oldH; r.h = oldW;
+    (r.items || []).forEach(function (it) {
+      var iw = it.w, ih = it.h, ix = it.x, iy = it.y;
+      it.w = ih; it.h = iw;
+      it.x = Math.max(0, Math.min(r.w - it.w, oldH - iy - ih));
+      it.y = Math.max(0, Math.min(r.h - it.h, ix));
+      it.rot = ((it.rot || 0) + 90) % 360;
+    });
+    save(); drawPlan(); updateSelBar();
+    toast('الأوضة اتلفت ٩٠°');
+  }
+  $('btn-rotate-room').addEventListener('click', function () {
+    if (!ui.sel || ui.sel.type !== 'room') return;
+    var r = state.rooms.filter(function (x) { return x.id === ui.sel.id; })[0];
+    if (r) rotateRoom90(r);
+  });
   $('btn-delete-room').addEventListener('click', function () {
     if (!ui.sel || ui.sel.type !== 'room') return;
     pushHistory();
