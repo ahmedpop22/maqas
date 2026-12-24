@@ -361,6 +361,8 @@
     if (!d.floors.length) d.floors.push({ id: uid('f'), name: FLOOR_NAMES[0], rooms: [] });
     if (typeof d.active !== 'number' || d.active < 0 || d.active >= d.floors.length) d.active = 0;
     if (typeof d.project !== 'string') d.project = '';
+    if (typeof d.client !== 'string') d.client = '';
+    if (typeof d.designer !== 'string') d.designer = '';
     d.rooms = d.floors[d.active].rooms;
     return d;
   }
@@ -409,7 +411,7 @@
   function isPro() { return metaStore().plan === 'pro'; }
 
   function boardOf() {
-    return { floors: state.floors, active: state.active, project: state.project };
+    return { floors: state.floors, active: state.active, project: state.project, client: state.client || '', designer: state.designer || '' };
   }
   function blankBoard() {
     return { floors: [{ id: uid('f'), name: FLOOR_NAMES[0], rooms: [], walls: [], openings: [], columns: [] }], active: 0, project: '' };
@@ -427,6 +429,8 @@
     });
     state.active = (b && typeof b.active === 'number' && b.active >= 0 && b.active < state.floors.length) ? b.active : 0;
     state.project = (b && typeof b.project === 'string') ? b.project : '';
+    state.client = (b && typeof b.client === 'string') ? b.client : '';
+    state.designer = (b && typeof b.designer === 'string') ? b.designer : '';
     state.rooms = state.floors[state.active].rooms;
   }
   function activeProject() {
@@ -4199,7 +4203,17 @@
     var fsF = Math.max(11, Math.min(26, s * 9));
     state.rooms.forEach(function (r) {
       var rx = ox + r.x * s, ry = oy + r.y * s;
-      drawOrder(r.items).forEach(function (it) { paintItem(g, it, false, s, rx, ry, fsF); });
+      drawOrder(r.items).forEach(function (it) {
+        paintItem(g, it, false, s, rx, ry, fsF);
+        if (pdfKey && pdfKey.map) {
+          var num = pdfKey.map[keyOf(it)];
+          if (num) {
+            var pw2 = it.w * s, ph2 = it.h * s;
+            var br = Math.max(8, Math.min(16, Math.min(pw2, ph2) * .24));
+            drawBadge(g, rx + it.x * s + br + 2, ry + it.y * s + br + 2, br, num);
+          }
+        }
+      });
     });
 
     // مقاس الشقة كله
@@ -4569,6 +4583,8 @@
     txt(g, sub, PL.w - 70, 184, { size: 21, color: '#6b6f68' });
     txt(g, 'إجمالي المساحة ' + fmt2(totalArea()) + ' م²   ·   ' + rooms.length + ' أوضة',
       PL.w - 70, 216, { size: 21, color: '#6b6f68' });
+    if (state.client) txt(g, 'العميل: ' + state.client, 70, 140, { size: 23, weight: 600, align: 'left' });
+    if (state.designer) txt(g, 'المهندس/المصمم: ' + state.designer, 70, 180, { size: 22, align: 'left', color: '#4b5046' });
     g.strokeStyle = '#e3e0d8'; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(70, 244); g.lineTo(PL.w - 70, 244); g.stroke();
 
@@ -4621,44 +4637,67 @@
     return rows;
   }
 
+  /* بلوك لكل أوضة: الاسم + المقاس بالمتر + المساحة المحسوبة */
   function summaryPages(startPage, totalPages) {
-    var rows = summaryRows();
+    var multi = state.floors.length > 1;
+    var rows = [];
+    state.floors.forEach(function (f) {
+      if (!f.rooms || !f.rooms.length) return;
+      var fa = 0;
+      f.rooms.forEach(function (r) { fa += area(r); });
+      if (multi) rows.push({ t: 'f', name: f.name, meta: f.rooms.length + ' أوضة · ' + fmt2(fa) + ' م²' });
+      f.rooms.forEach(function (r) { rows.push({ t: 'r', name: r.name, w: r.w, h: r.h, a: area(r) }); });
+    });
     if (!rows.length) return [];
-    var perCol = 20, perPage = perCol * 2;
-    var chunks = [];
-    for (var i = 0; i < rows.length; i += perPage) chunks.push(rows.slice(i, i + perPage));
+
+    var perCol = 5, perPage = perCol * 2;
+    var pages = [];
+    for (var i = 0; i < rows.length; i += perPage) pages.push(rows.slice(i, i + perPage));
     var out = [];
-    chunks.forEach(function (chunk, ci) {
+    pages.forEach(function (chunk, ci) {
       var p = newPage(PP.w, PP.h), g = p.g;
       g.fillStyle = '#1f6f4a';
-      g.fillRect(PP.w - 70 - 70, 78, 70, 9);
-      txt(g, 'ملخص المشروع', PP.w - 70, 168, { size: 46, weight: 700 });
+      g.fillRect(PP.w - 140, 78, 70, 9);
+      txt(g, 'الأوض والمساحات', PP.w - 70, 168, { size: 44, weight: 700 });
       txt(g, (state.project || 'شقة') + '   ·   ' + today(), PP.w - 70, 212, { size: 22, color: '#6b6f68' });
+      if (state.client) txt(g, 'العميل: ' + state.client, 70, 168, { size: 21, weight: 600, align: 'left' });
+      if (state.designer) txt(g, 'المهندس/المصمم: ' + state.designer, 70, 204, { size: 21, align: 'left', color: '#4b5046' });
       g.strokeStyle = '#e3e0d8'; g.lineWidth = 1.5;
       g.beginPath(); g.moveTo(70, 248); g.lineTo(PP.w - 70, 248); g.stroke();
-      var y0 = 320;
-      chunk.forEach(function (row, idx) {
-        var c = Math.floor(idx / perCol);
-        var ri = idx % perCol;
-        var colRight = c === 0 ? PP.w - 70 : PP.w / 2 - 10;
-        var yy = y0 + ri * 56;
-        if (row.t === 'f') {
-          txt(g, row.name, colRight, yy, { size: 25, weight: 700, color: '#1f6f4a' });
-          txt(g, row.meta, colRight - 420, yy, { size: 18, color: '#8a8f84', align: 'left' });
-          g.strokeStyle = '#e8f1ec'; g.lineWidth = 2;
-          g.beginPath(); g.moveTo(colRight - 420, yy + 12); g.lineTo(colRight, yy + 12); g.stroke();
-        } else {
-          txt(g, row.name, colRight - 10, yy, { size: 22, color: '#33362f' });
-          txt(g, row.dims, colRight - 300, yy, { size: 20, color: '#6b6f68', align: 'center' });
-          txt(g, row.area, colRight - 430, yy, { size: 20, color: '#6b6f68', align: 'left' });
+
+      var cw = (PP.w - 140 - 22) / 2;
+      var chh = 132;
+      var y0 = 288;
+      var col = 0, row = 0;
+      chunk.forEach(function (r) {
+        var c = Math.floor((col * perCol + row) / perCol);
+        var ri = (col * perCol + row) % perCol;
+        col++;
+        var x = c === 0 ? PP.w - 70 - cw : 70;
+        var y = y0 + ri * (chh + 14);
+        if (r.t === 'f') {
+          txt(g, r.name, PP.w - 70, y + 26, { size: 26, weight: 700, color: '#143b2a' });
+          txt(g, r.meta, 70, y + 26, { size: 18, color: '#8a8f84', align: 'left' });
+          g.strokeStyle = '#cfe4d8'; g.lineWidth = 2.5;
+          g.beginPath(); g.moveTo(70, y + 40); g.lineTo(PP.w - 70, y + 40); g.stroke();
+          return;
         }
+        g.fillStyle = '#f8faf7';
+        roundRect(g, x, y, cw, chh, 14); g.fill();
+        g.strokeStyle = '#e4e8e0'; g.lineWidth = 1.4;
+        roundRect(g, x, y, cw, chh, 14); g.stroke();
+        txt(g, r.name, x + cw - 20, y + 42, { size: 24, weight: 700, color: '#1c1d1a' });
+        txt(g, fmt2(r.w / 100) + ' × ' + fmt2(r.h / 100) + ' م', x + cw - 20, y + 76, { size: 20, color: '#6b6f68' });
+        txt(g, 'المساحة', x + 22, y + 58, { size: 16, color: '#8a8f84', align: 'left' });
+        txt(g, fmt2(r.a) + ' م²', x + 22, y + 96, { size: 27, weight: 700, color: '#1f6f4a', align: 'left' });
       });
-      if (ci === chunks.length - 1) {
-        var by = PP.h - 190;
+
+      if (ci === pages.length - 1) {
+        var by = PP.h - 170;
         g.fillStyle = '#eef6f1';
-        roundRect(g, 70, by - 42, PP.w - 140, 88, 16); g.fill();
-        txt(g, 'إجمالي المساحة', PP.w - 100, by + 14, { size: 26, weight: 700, color: '#1f6f4a' });
-        txt(g, fmt(grandArea()) + ' م²', 110, by + 14, { size: 26, weight: 700, color: '#1f6f4a', align: 'left' });
+        roundRect(g, 70, by - 44, PP.w - 140, 92, 16); g.fill();
+        txt(g, 'إجمالي مساحة المشروع', PP.w - 100, by + 14, { size: 26, weight: 700, color: '#1f6f4a' });
+        txt(g, fmt2(grandArea()) + ' م²', 110, by + 14, { size: 26, weight: 700, color: '#1f6f4a', align: 'left' });
       }
       footer(g, PP, startPage + ci, totalPages);
       out.push({ c: p.c, w: 595.28, h: 841.89, pw: PP.w, ph: PP.h });
@@ -4666,61 +4705,82 @@
     return out;
   }
 
-  function furniturePages(startPage, totalPages) {
-    var out = [];
-    var rows = [];
-    var multi = state.floors.length > 1;
+  /* مفتاح العفش المرقّم: رقم على الرسم = نفس الرقم في المفتاح */
+  var pdfKey = null;
+  function keyOf(it) { return it.k + '|' + it.w + 'x' + it.h; }
+  function buildKey() {
+    var list = [], map = {};
     state.floors.forEach(function (f) {
-      if (!f.rooms || !f.rooms.length) return;
-      if (multi) rows.push({ type: 'f', name: f.name, dims: f.rooms.length + ' أوضة' });
-      f.rooms.forEach(function (r) {
-        rows.push({ type: 'h', name: r.name, dims: fmt(r.w / 100) + ' × ' + fmt(r.h / 100) + ' م · ' + fmt(area(r)) + ' م²' });
-        var counts = {}, order = [];
-        r.items.forEach(function (it) {
-          var key = it.k + '|' + it.w + 'x' + it.h;
-          if (!counts[key]) { counts[key] = { name: it.name, w: it.w, h: it.h, n: 0 }; order.push(key); }
-          counts[key].n++;
+      (f.rooms || []).forEach(function (r) {
+        drawOrder(r.items || []).forEach(function (it) {
+          var k = keyOf(it);
+          if (!map[k]) {
+            map[k] = list.length + 1;
+            list.push({ n: map[k], k: it.k, name: it.name, w: it.w, h: it.h, count: 0, rooms: [] });
+          }
+          var e = list[map[k] - 1];
+          e.count++;
+          if (e.rooms.indexOf(r.name) < 0) e.rooms.push(r.name);
         });
-        order.forEach(function (k) { rows.push({ type: 'i', name: counts[k].name, dims: counts[k].w + '×' + counts[k].h + ' سم', n: counts[k].n }); });
       });
     });
-
-    var perCol = 22, perPage = perCol * 2;
-    var pages = [];
-    for (var i = 0; i < rows.length; i += perPage) pages.push(rows.slice(i, i + perPage));
-    if (!pages.length) return out;
-
-    pages.forEach(function (chunk, pi) {
+    return { list: list, map: map };
+  }
+  function drawBadge(g, cx, cy, r, num) {
+    g.save();
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.fillStyle = '#ffffff'; g.fill();
+    g.strokeStyle = '#2f322c'; g.lineWidth = 1.6; g.stroke();
+    g.fillStyle = '#2f322c';
+    g.direction = 'ltr';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 ' + Math.round(r * 1.25) + 'px "Segoe UI",Tahoma,system-ui,sans-serif';
+    g.fillText(String(num), cx, cy + r * .06);
+    g.restore();
+  }
+  function keyPages(startPage, totalPages) {
+    var out = [];
+    var list = (pdfKey && pdfKey.list) || [];
+    if (!list.length) return out;
+    var perPage = 17;
+    var chunks = [];
+    for (var i = 0; i < list.length; i += perPage) chunks.push(list.slice(i, i + perPage));
+    chunks.forEach(function (chunk, ci) {
       var p = newPage(PP.w, PP.h), g = p.g;
       g.fillStyle = '#1f6f4a';
-      g.fillRect(PP.w - 70 - 70, 78, 70, 9);
-      txt(g, 'قائمة العفش', PP.w - 70, 168, { size: 46, weight: 700 });
+      g.fillRect(PP.w - 140, 78, 70, 9);
+      txt(g, 'مفتاح العفش', PP.w - 70, 168, { size: 44, weight: 700 });
       txt(g, (state.project || 'شقة') + '   ·   ' + today(), PP.w - 70, 212, { size: 22, color: '#6b6f68' });
+      if (state.client) txt(g, 'العميل: ' + state.client, 70, 168, { size: 21, weight: 600, align: 'left' });
+      if (state.designer) txt(g, 'المهندس/المصمم: ' + state.designer, 70, 204, { size: 21, align: 'left', color: '#4b5046' });
+      txt(g, 'كل رقم على المخطط = نفس الرقم هنا', 70, 252, { size: 17, color: '#8a8f84', align: 'left' });
       g.strokeStyle = '#e3e0d8'; g.lineWidth = 1.5;
-      g.beginPath(); g.moveTo(70, 248); g.lineTo(PP.w - 70, 248); g.stroke();
+      g.beginPath(); g.moveTo(70, 272); g.lineTo(PP.w - 70, 272); g.stroke();
 
-      var y0 = 330, col = 0;
-      chunk.forEach(function (row, idx) {
-        var c = Math.floor(idx / perCol);
-        var ri = idx % perCol;
-        var colRight = c === 0 ? PP.w - 70 : PP.w / 2 - 10;
-        var yy = y0 + ri * 56;
-        if (row.type === 'f') {
-          txt(g, row.name, colRight, yy, { size: 27, weight: 700, color: '#143b2a' });
-          txt(g, row.dims, colRight - 470, yy, { size: 18, color: '#8a8f84', align: 'left' });
-          g.strokeStyle = '#cfe4d8'; g.lineWidth = 2.5;
-          g.beginPath(); g.moveTo(colRight - 470, yy + 12); g.lineTo(colRight, yy + 12); g.stroke();
-        } else if (row.type === 'h') {
-          txt(g, row.name, colRight, yy, { size: 25, weight: 700, color: '#1f6f4a' });
-          txt(g, row.dims, colRight - 470, yy, { size: 18, color: '#8a8f84', align: 'left' });
-          g.strokeStyle = '#e8f1ec'; g.lineWidth = 2;
-          g.beginPath(); g.moveTo(colRight - 470, yy + 12); g.lineTo(colRight, yy + 12); g.stroke();
-        } else {
-          txt(g, '•  ' + row.name + (row.n > 1 ? '  ×' + row.n : ''), colRight - 12, yy, { size: 21, color: '#33362f' });
-          txt(g, row.dims, colRight - 470, yy, { size: 19, color: '#8a8f84', align: 'left', ltr: true });
-        }
+      var y0 = 316;
+      chunk.forEach(function (e, idx) {
+        var yy = y0 + idx * 80;
+        var cxN = PP.w - 104;
+        drawBadge(g, cxN, yy, 17, e.n);
+        var bx = PP.w - 264, by = yy - 33, bw = 66, bh = 66;
+        g.fillStyle = '#fbfcfa';
+        roundRect(g, bx, by, bw, bh, 8); g.fill();
+        g.strokeStyle = '#e8eae3'; g.lineWidth = 1.1;
+        roundRect(g, bx, by, bw, bh, 8); g.stroke();
+        var sc = Math.min((bw - 16) / e.w, (bh - 16) / e.h);
+        paintItem(g, { k: e.k, name: '', x: 0, y: 0, w: e.w, h: e.h, rot: 0 }, false, sc,
+          bx + (bw - e.w * sc) / 2, by + (bh - e.h * sc) / 2, 5);
+        txt(g, e.name, PP.w - 286, yy - 8, { size: 22, weight: 600 });
+        txt(g, fmt(e.w) + '×' + fmt(e.h) + ' سم · ' + e.count + (e.count > 1 ? ' قطع' : ' قطعة'), PP.w - 286, yy + 22, { size: 18, color: '#6b6f68' });
+        var roomsTxt = e.rooms.join('، ');
+        var ft = fitText(g, roomsTxt, 780, 17, 400);
+        g.font = '400 ' + ft.fs + 'px "Segoe UI",Tahoma,system-ui,sans-serif';
+        g.fillStyle = '#8a8f84'; g.textAlign = 'left'; g.direction = 'rtl';
+        g.fillText(ft.t, 74, yy + 6);
+        g.strokeStyle = '#eef0ea'; g.lineWidth = 1;
+        g.beginPath(); g.moveTo(70, yy + 40); g.lineTo(PP.w - 70, yy + 40); g.stroke();
       });
-      footer(g, PP, startPage + pi, totalPages);
+      footer(g, PP, startPage + ci, totalPages);
       out.push({ c: p.c, w: 595.28, h: 841.89, pw: PP.w, ph: PP.h });
     });
     return out;
@@ -4795,6 +4855,7 @@
     var out = [];
     var multi = state.floors.length > 1;
     var n = 1;
+    pdfKey = buildKey();
     state.floors.forEach(function (f) {
       if (!f.rooms || !f.rooms.length) return;
       out.push(planPage(f, f.name, multi, n, totalPages));
@@ -4803,7 +4864,7 @@
     var sum = summaryPages(n, totalPages);
     out = out.concat(sum);
     n += sum.length;
-    out = out.concat(furniturePages(n, totalPages));
+    out = out.concat(keyPages(n, totalPages));
     return out;
   }
 
@@ -4874,7 +4935,38 @@
     clearTimeout(briefTimer);
     briefTimer = setTimeout(function () { applyBrief(); }, 250);
   });
-  $('btn-export').addEventListener('click', exportPdf);
+  function openPdfDialog() {
+    $('pdf-client').value = state.client || '';
+    $('pdf-designer').value = state.designer || '';
+    $('pdf-backdrop').hidden = false;
+    $('pdf-dialog').hidden = false;
+  }
+  function closePdfDialog() {
+    $('pdf-backdrop').hidden = true;
+    $('pdf-dialog').hidden = true;
+  }
+  $('btn-export').addEventListener('click', function () {
+    state.floors[state.active].rooms = state.rooms;
+    var any = false;
+    state.floors.forEach(function (f) { if (f.rooms && f.rooms.length) any = true; });
+    if (!any) { toast('ضيف أوضة الأول'); return; }
+    if (!acctPro()) { showPay(); return; }
+    openPdfDialog();
+  });
+  $('btn-pdf-cancel').addEventListener('click', closePdfDialog);
+  $('pdf-backdrop').addEventListener('click', closePdfDialog);
+  $('btn-pdf-go').addEventListener('click', function () {
+    state.client = $('pdf-client').value.trim();
+    state.designer = $('pdf-designer').value.trim();
+    saveNow();
+    closePdfDialog();
+    exportPdf();
+  });
+  ['pdf-client', 'pdf-designer'].forEach(function (id) {
+    $(id).addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); $('btn-pdf-go').click(); }
+    });
+  });
   $('btn-projects').addEventListener('click', openProjects);
   $('btn-close-projects').addEventListener('click', closeProjects);
   $('projects-backdrop').addEventListener('click', closeProjects);

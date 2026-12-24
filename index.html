@@ -252,6 +252,21 @@
   <p class="vb-err" id="view-err" hidden>اللينك مش موجود أو اتشال.</p>
 </div>
 
+<!-- بيانات الورقة قبل تحميل PDF -->
+<div class="dialog-backdrop" id="pdf-backdrop" hidden></div>
+<div class="dialog" id="pdf-dialog" hidden>
+  <h3>بيانات الورقة</h3>
+  <p class="bp-hint">بتطلع في هيدر الـ PDF. سيبها فاضية لو مش عايزها.</p>
+  <label class="field-label" for="pdf-client">اسم العميل</label>
+  <input id="pdf-client" class="text-input" type="text" placeholder="مثال: أ. محمد سامي" autocomplete="off">
+  <label class="field-label" for="pdf-designer" style="margin-top:10px">المهندس / المصمم</label>
+  <input id="pdf-designer" class="text-input" type="text" placeholder="اسمك أو اسم المكتب" autocomplete="off">
+  <div class="dialog-actions">
+    <button class="btn btn-ghost" id="btn-pdf-cancel">إلغاء</button>
+    <button class="btn btn-primary" id="btn-pdf-go">حمّل PDF</button>
+  </div>
+</div>
+
 <!-- ميزة الاشتراك -->
 <div class="dialog-backdrop" id="pay-backdrop" hidden></div>
 <div class="dialog" id="pay-dialog" hidden>
