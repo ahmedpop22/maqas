@@ -4473,9 +4473,13 @@
   }
   function libMatches(f, q) {
     var hay = norm(f.n + ' ' + (f.al || '') + ' ' + (CAT_N[f.cat] || ''));
+    var words = hay.split(' ').filter(Boolean);
     var parts = norm(q).split(' ').filter(function (w) { return w.length > 1; });
     if (!parts.length) return norm(f.n).indexOf(norm(q)) >= 0;
-    return parts.every(function (w) { return hay.indexOf(w) >= 0; });
+    // مطابقة من أول الكلمة بس: «باب» ما تطلعش «شبابيك»
+    return parts.every(function (w) {
+      return words.some(function (x) { return x === w || x.indexOf(w) === 0; });
+    });
   }
   var CAT_N = {};
   CATS.forEach(function (c) { CAT_N[c.k] = c.n; });
