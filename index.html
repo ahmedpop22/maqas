@@ -43,6 +43,9 @@
   <div class="stage" id="stage">
     <canvas id="plan"></canvas>
     <div class="stage-tools">
+      <button class="tool-btn" id="btn-undo" aria-label="رجوع" disabled>↶</button>
+      <button class="tool-btn" id="btn-redo" aria-label="تقدّم" disabled>↷</button>
+      <button class="tool-btn on" id="btn-snap" aria-label="اللزق على الشبكة" title="اللزق على الشبكة">⌗</button>
       <button class="tool-btn" id="btn-zoom-in" aria-label="تكبير">+</button>
       <button class="tool-btn" id="btn-zoom-out" aria-label="تصغير">−</button>
       <button class="tool-btn" id="btn-fit" aria-label="ملء الشاشة">
@@ -52,6 +55,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8.5 7.5L12 4l3.5 3.5"/><path d="M5 13v6a1 1 0 001 1h12a1 1 0 001-1v-6"/></svg>
       </button>
     </div>
+    <div class="warn-bar" id="warn" hidden></div>
     <div class="mode-hint" id="mode-hint">اسحب العفش بإيدك. اضغط على الأوضة عشان تختارها.</div>
   </div>
 
@@ -88,6 +92,14 @@
     <button class="act-btn" id="btn-chairs" aria-label="كراسي حوالين الترابيزة" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V6h10v4M5 10h14v6H5zM6 16v3M18 16v3"/></svg>
       <span>كراسي</span>
+    </button>
+    <button class="act-btn" id="btn-dupe" aria-label="نسخة">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h10v10H9zM5 15V5h10"/></svg>
+      <span>نسخة</span>
+    </button>
+    <button class="act-btn" id="btn-angle" aria-label="زاوية">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M4 19V5M4 19l11-11"/></svg>
+      <span>زاوية</span>
     </button>
     <button class="act-btn" id="btn-wider" aria-label="أعرض">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>
@@ -250,6 +262,26 @@
     <a class="btn btn-outline" id="view-open" href="./">افتح في التطبيق</a>
   </div>
   <p class="vb-err" id="view-err" hidden>اللينك مش موجود أو اتشال.</p>
+</div>
+
+<!-- زاوية القطعة -->
+<div class="dialog-backdrop" id="angle-backdrop" hidden></div>
+<div class="dialog" id="angle-dialog" hidden>
+  <h3>زاوية القطعة</h3>
+  <p class="bp-hint">اكتب الزاوية بالدرجات، أو اختار من اللي تحت.</p>
+  <input id="angle-input" class="text-input num" type="number" inputmode="decimal" step="5" min="0" max="359" value="0">
+  <div class="chip-row" id="angle-chips">
+    <button class="chip" data-ang="0" type="button">٠°</button>
+    <button class="chip" data-ang="45" type="button">٤٥°</button>
+    <button class="chip" data-ang="90" type="button">٩٠°</button>
+    <button class="chip" data-ang="135" type="button">١٣٥°</button>
+    <button class="chip" data-ang="180" type="button">١٨٠°</button>
+    <button class="chip" data-ang="270" type="button">٢٧٠°</button>
+  </div>
+  <div class="dialog-actions">
+    <button class="btn btn-ghost" id="btn-angle-cancel">إلغاء</button>
+    <button class="btn btn-primary" id="btn-angle-apply">طبّق</button>
+  </div>
 </div>
 
 <!-- بيانات الورقة قبل تحميل PDF -->
@@ -416,6 +448,7 @@
     <button class="btn btn-ghost" id="btn-floor-cancel">إلغاء</button>
     <button class="btn btn-primary" id="btn-floor-save">حفظ</button>
   </div>
+  <button class="btn btn-outline btn-block" id="btn-floor-dup" hidden style="margin-bottom:8px">انسخ الدور ده</button>
   <button class="btn btn-danger-ghost" id="btn-floor-delete" hidden>حذف الدور</button>
 </div>
 

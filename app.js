@@ -375,6 +375,7 @@
         localStorage.setItem(KEY, JSON.stringify(state));
       } catch (e) {}
       syncProject();
+      commitHistory();
     }, 120);
   }
   function saveNow() {
@@ -385,6 +386,62 @@
     } catch (e) {}
     syncProject();
   }
+
+  /* ---------------- الرجوع والتقدّم ---------------- */
+  var hist = [], hi = -1, histLock = false;
+  function snapNow() { return JSON.stringify(boardOf()); }
+  function pushHistory() {
+    if (histLock) return;
+    var s = snapNow();
+    if (hi >= 0 && hist[hi] === s) return;
+    hist = hist.slice(0, hi + 1);
+    hist.push(s);
+    if (hist.length > 40) hist.shift();
+    hi = hist.length - 1;
+    updateUndoBtns();
+  }
+  function commitHistory() {
+    if (histLock) return;
+    var s = snapNow();
+    if (hi >= 0 && hist[hi] === s) return;
+    hist = hist.slice(0, hi + 1);
+    hist.push(s);
+    if (hist.length > 40) hist.shift();
+    hi = hist.length - 1;
+    updateUndoBtns();
+  }
+  function updateUndoBtns() {
+    var u = $('btn-undo'), r = $('btn-redo');
+    if (u) u.disabled = hi <= 0;
+    if (r) r.disabled = hi >= hist.length - 1;
+  }
+  function restoreSnap(str) {
+    histLock = true;
+    applyBoard(JSON.parse(str));
+    ui.sel = null;
+    renderFloors();
+    updateSelBar();
+    drawPlan();
+    save();
+    histLock = false;
+    updateUndoBtns();
+  }
+  function undoStep() {
+    if (hi <= 0) return;
+    hi--;
+    restoreSnap(hist[hi]);
+    toast('رجعت خطوة لورا');
+  }
+  function redoStep() {
+    if (hi >= hist.length - 1) return;
+    hi++;
+    restoreSnap(hist[hi]);
+    toast('رجعت خطوة لقدام');
+  }
+
+  var snapOn = true;
+  try { snapOn = localStorage.getItem('ahmod.snap') !== '0'; } catch (e) {}
+  function normDeg(v) { var d = ((Number(v) || 0) % 360 + 360) % 360; return Math.round(d * 10) / 10; }
 
   /* ---------------- المشاريع والحد المجاني ---------------- */
   var PROJ_KEY = 'ahmod.projects.v1';
@@ -1030,6 +1087,7 @@
     }
   }
   function bpCreate() {
+    pushHistory();
     if (!bp.rooms.length) return;
     var m = metaStore();
     syncProject();
@@ -1573,7 +1631,9 @@
     var lib = BY_KEY[it.k] || {};
     var fam = lib.fam || 'table';
     var x = ox + it.x * s, y = oy + it.y * s, w = it.w * s, h = it.h * s;
-    var back = Math.round(((it.rot || 0) % 360) / 90) % 4;
+    var rotDeg = normDeg(it.rot);
+    var freeRot = (rotDeg % 90) !== 0;
+    var back = freeRot ? 0 : (Math.round(rotDeg / 90) % 4);
     var fill = sel ? '#d3e9dd' : '#f3f5f0';
     var line = sel ? '#1f6f4a' : '#5b6459';
     var detail = sel ? '#a9d3bd' : '#b6c0b2';
@@ -1587,6 +1647,11 @@
     g.strokeStyle = line;
     g.fillStyle = fill;
     g.lineWidth = sel ? Math.max(2.2, LW) : LW;
+    if (freeRot) {
+      g.translate(x + w / 2, y + h / 2);
+      g.rotate(rotDeg * Math.PI / 180);
+      x = -w / 2; y = -h / 2;
+    }
 
     if (fam === 'rug' || fam === 'rug_round') {
       g.setLineDash([7, 5]);
@@ -2597,6 +2662,15 @@
       });
     });
 
+    // 5ب) تحذير التراكب
+    if (!gesture) {
+      computeProblems();
+      drawProblemMarks();
+    } else {
+      problems = { ids: {}, n: 0, msg: '' };
+    }
+    updateWarnBar();
+
     // 6) مقاس الشقة كله
     drawFlatDims();
   }
@@ -2681,12 +2755,19 @@
       var list = drawOrder(r.items);
       for (var j = list.length - 1; j >= 0; j--) {
         var it = list[j];
-        if (wx >= r.x + it.x && wx <= r.x + it.x + it.w && wy >= r.y + it.y && wy <= r.y + it.y + it.h) {
-          return { room: r, item: it };
-        }
+        if (hitItemPt(it, wx - r.x, wy - r.y)) return { room: r, item: it };
       }
     }
     return null;
+  }
+  function hitItemPt(it, px, py) {
+    var rot = normDeg(it.rot);
+    if (rot % 90 === 0) return px >= it.x && px <= it.x + it.w && py >= it.y && py <= it.y + it.h;
+    var cx = it.x + it.w / 2, cy = it.y + it.h / 2;
+    var a = -rot * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    var dx = px - cx, dy = py - cy;
+    var rx = cx + dx * ca - dy * sa, ry = cy + dx * sa + dy * ca;
+    return rx >= it.x && rx <= it.x + it.w && ry >= it.y && ry <= it.y + it.h;
   }
   function hitRoom(wx, wy) {
     for (var i = state.rooms.length - 1; i >= 0; i--) {
@@ -2714,6 +2795,7 @@
       var rr = hitRoom(wx, wy);
       if (rr) {
         select({ type: 'room', id: rr.id });
+        pushHistory();
         gesture = { type: 'dragRoom', room: rr, dx: wx - rr.x, dy: wy - rr.y, moved: false, sx: p.x, sy: p.y };
       } else {
         gesture = { type: 'pan', x: p.x, y: p.y, moved: false };
@@ -2730,6 +2812,7 @@
     var hit = hitItem(wx, wy);
     if (hit) {
       select({ type: 'item', id: hit.item.id, roomId: hit.room.id });
+      pushHistory();
       gesture = { type: 'dragItem', room: hit.room, item: hit.item, dx: wx - (hit.room.x + hit.item.x), dy: wy - (hit.room.y + hit.item.y), moved: false, sx: p.x, sy: p.y };
       return;
     }
@@ -2851,6 +2934,12 @@
 
   function snapItem(it, r) {
     var G = 5;
+    var freeRot = (normDeg(it.rot) % 90) !== 0;
+    if (!snapOn || freeRot) {
+      it.x = Math.max(0, Math.min(Math.max(0, r.w - it.w), it.x));
+      it.y = Math.max(0, Math.min(Math.max(0, r.h - it.h), it.y));
+      return;
+    }
     if (it.x < SNAP) it.x = 0;
     else if (it.x + it.w > r.w - SNAP) it.x = r.w - it.w;
     else it.x = Math.round(it.x / G) * G;
@@ -3006,6 +3095,141 @@
     }
   }
 
+  /* ---------------- الزاوية / النسخ / تحذير التراكب ---------------- */
+  function setItemAngle(it, r, a) {
+    var cx = it.x + it.w / 2, cy = it.y + it.h / 2;
+    var cur = normDeg(it.rot);
+    var na = normDeg(a);
+    if (na % 90 === 0) {
+      var wantSwap = (Math.round(na / 90) % 2) === 1;
+      var hasSwap = (cur % 90 === 0) && ((Math.round(cur / 90) % 2) === 1);
+      if (wantSwap !== hasSwap) { var t = it.w; it.w = it.h; it.h = t; }
+    }
+    it.rot = na;
+    it.x = cx - it.w / 2;
+    it.y = cy - it.h / 2;
+    if (r) snapItem(it, r);
+  }
+  function duplicateItem() {
+    var it = selItem(); if (!it) return;
+    var r = roomById(ui.sel.roomId); if (!r) return;
+    pushHistory();
+    var c = JSON.parse(JSON.stringify(it));
+    c.id = uid('i');
+    var pos = findSpot(r, c.w, c.h);
+    c.x = Math.max(0, Math.min(r.w - c.w, pos.x));
+    c.y = Math.max(0, Math.min(r.h - c.h, pos.y));
+    r.items.push(c);
+    select({ type: 'item', id: c.id, roomId: r.id });
+    save(); drawPlan();
+    toast('اتعملت نسخة من ' + c.name);
+  }
+  var problems = { ids: {}, n: 0, msg: '' };
+  function absBox(r, it) { return { x: r.x + it.x, y: r.y + it.y, w: it.w, h: it.h, rot: it.rot || 0 }; }
+  function obbCorners(b) {
+    var cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    var a = normDeg(b.rot) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    var hw = b.w / 2, hh = b.h / 2;
+    return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(function (p) {
+      return { x: cx + p[0] * ca - p[1] * sa, y: cy + p[0] * sa + p[1] * ca };
+    });
+  }
+  function obbHit(a, b) {
+    var ca = obbCorners(a), cb = obbCorners(b), axes = [];
+    [ca, cb].forEach(function (c) {
+      for (var i = 0; i < 4; i++) {
+        var p = c[i], q = c[(i + 1) % 4];
+        var dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1;
+        axes.push({ x: -dy / l, y: dx / l });
+      }
+    });
+    for (var k = 0; k < axes.length; k++) {
+      var amin = 1e9, amax = -1e9, bmin = 1e9, bmax = -1e9;
+      for (var i2 = 0; i2 < 4; i2++) {
+        var pa = ca[i2].x * axes[k].x + ca[i2].y * axes[k].y;
+        var pb = cb[i2].x * axes[k].x + cb[i2].y * axes[k].y;
+        if (pa < amin) amin = pa;
+        if (pa > amax) amax = pa;
+        if (pb < bmin) bmin = pb;
+        if (pb > bmax) bmax = pb;
+      }
+      if (amax <= bmin + 0.5 || bmax <= amin + 0.5) return false;
+    }
+    return true;
+  }
+  function segRect(x1, y1, x2, y2, rx, ry, rw, rh) {
+    var t0 = 0, t1 = 1, dx = x2 - x1, dy = y2 - y1;
+    var p = [-dx, dx, -dy, dy];
+    var q = [x1 - rx, rx + rw - x1, y1 - ry, ry + rh - y1];
+    for (var i = 0; i < 4; i++) {
+      if (p[i] === 0) { if (q[i] < 0) return false; }
+      else {
+        var t = q[i] / p[i];
+        if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+        else { if (t < t0) return false; if (t < t1) t1 = t; }
+      }
+    }
+    return true;
+  }
+  function computeProblems() {
+    var ids = {}, list = [], all = [];
+    state.rooms.forEach(function (r) { (r.items || []).forEach(function (it) { all.push({ r: r, it: it }); }); });
+    for (var i = 0; i < all.length; i++) {
+      for (var j = i + 1; j < all.length; j++) {
+        var A = all[i], B = all[j];
+        if (isRug(A.it) || isRug(B.it)) continue;
+        if (obbHit(absBox(A.r, A.it), absBox(B.r, B.it))) {
+          ids[A.it.id] = 1; ids[B.it.id] = 1;
+          list.push(A.it.name + ' فوق ' + B.it.name);
+        }
+      }
+    }
+    var walls = wallsArr(), cols = colsArr();
+    all.forEach(function (o) {
+      if (isRug(o.it)) return;
+      var b = absBox(o.r, o.it), hitW = false;
+      walls.forEach(function (w) {
+        if (hitW) return;
+        var t = (w.t || ST_T) / 2;
+        if (segRect(w.x1, w.y1, w.x2, w.y2, b.x - t, b.y - t, b.w + t * 2, b.h + t * 2)) hitW = true;
+      });
+      cols.forEach(function (c) {
+        if (hitW) return;
+        var rr = (c.d || 30) / 2;
+        var nx = Math.max(b.x, Math.min(c.x, b.x + b.w));
+        var ny = Math.max(b.y, Math.min(c.y, b.y + b.h));
+        if (Math.hypot(c.x - nx, c.y - ny) < rr) hitW = true;
+      });
+      if (hitW) { ids[o.it.id] = 1; list.push(o.it.name + ' على الحيطة'); }
+    });
+    problems = { ids: ids, n: list.length, msg: list[0] || '' };
+    return problems;
+  }
+  function drawProblemMarks() {
+    state.rooms.forEach(function (r) {
+      (r.items || []).forEach(function (it) {
+        if (!problems.ids[it.id]) return;
+        var c = obbCorners(absBox(r, it)).map(function (p) { return { x: toScreenX(p.x), y: toScreenY(p.y) }; });
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#c0472c';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        c.forEach(function (p, k) { if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+      });
+    });
+  }
+  function updateWarnBar() {
+    var el = $('warn');
+    if (!el) return;
+    if (!problems.n) { el.hidden = true; return; }
+    el.hidden = false;
+    el.textContent = '⚠ ' + problems.msg + (problems.n > 1 ? '  (+' + (problems.n - 1) + ' كمان)' : '');
+  }
+
   /* ---------------- الأدوار ---------------- */
   function renderFloors() {
     var strip = $('floor-strip');
@@ -3059,6 +3283,7 @@
     $('floor-copy').checked = false;
     $('floor-copy-wrap').hidden = mode === 'edit';
     $('btn-floor-delete').hidden = !(mode === 'edit' && state.floors.length > 1);
+    $('btn-floor-dup').hidden = mode !== 'edit';
     $('floor-error').hidden = true;
     $('floor-backdrop').hidden = false;
     $('floor-dialog').hidden = false;
@@ -3069,6 +3294,7 @@
     $('floor-dialog').hidden = true;
   }
   function saveFloorDialog() {
+    pushHistory();
     var name = $('floor-name').value.trim() || 'دور';
     if (floorMode === 'edit') {
       state.floors[state.active].name = name;
@@ -3100,8 +3326,31 @@
     save();
     toast('اتضاف ' + name);
   }
+  function copyFloor() {
+    var f = state.floors[state.active];
+    state.floors[state.active].rooms = state.rooms;
+    pushHistory();
+    var nf = JSON.parse(JSON.stringify({ rooms: f.rooms || [], walls: f.walls || [], openings: f.openings || [], columns: f.columns || [] }));
+    nf.id = uid('f');
+    nf.name = 'نسخ ' + f.name;
+    (nf.rooms || []).forEach(function (r) { r.id = uid('r'); (r.items || []).forEach(function (it) { it.id = uid('i'); }); });
+    (nf.walls || []).forEach(function (w) { w.id = uid('w'); });
+    (nf.openings || []).forEach(function (o) { o.id = uid('o'); });
+    (nf.columns || []).forEach(function (c) { c.id = uid('c'); });
+    state.floors.splice(state.active + 1, 0, nf);
+    state.active = state.floors.indexOf(nf);
+    state.rooms = nf.rooms;
+    ui.sel = null;
+    updateSelBar();
+    closeFloorDialog();
+    renderFloors();
+    drawPlan();
+    save();
+    toast('اتنسخ الدور باسم ' + nf.name);
+  }
   function deleteFloor() {
     if (state.floors.length < 2) return;
+    pushHistory();
     var nm = state.floors[state.active].name;
     state.floors.splice(state.active, 1);
     state.active = Math.max(0, state.active - 1);
@@ -3958,6 +4207,7 @@
     });
   }
   function saveRoomDialog() {
+    pushHistory();
     var name = $('in-name').value.trim() || 'أوضة';
     var w = parseFloat($('in-w').value), h = parseFloat($('in-h').value);
     var err = $('dialog-error');
@@ -4110,6 +4360,7 @@
   function addItem(f) {
     var r = targetRoom();
     if (!r) { toast('ضيف أوضة الأول'); return; }
+    pushHistory();
     var w = Math.min(f.w, r.w), h = Math.min(f.h, r.h);
     var pos = findSpot(r, w, h);
     var it = { id: uid('i'), k: f.k, name: f.n, x: pos.x, y: pos.y, w: w, h: h, rot: 0 };
@@ -4422,6 +4673,7 @@
     stEdit = null;
   }
   function saveStDialog() {
+    pushHistory();
     if (!stEdit) return;
     var kind = stEdit.kind, d = stEdit.data, err = $('st-error');
     function num(id) { var v = parseFloat($(id).value); return isFinite(v) ? v : NaN; }
@@ -4473,6 +4725,7 @@
     save(); drawPlan();
   }
   function deleteSt() {
+    pushHistory();
     if (!stEdit || !stEdit.id) return;
     var id = stEdit.id, kind = stEdit.kind;
     if (kind === 'wall') {
@@ -4928,6 +5181,7 @@
   $('gen-backdrop').addEventListener('click', closeGen);
   $('btn-gen-run').addEventListener('click', function () {
     if (!acctPro()) { closeGen(); showPay(); return; }
+    pushHistory();
     applyBrief(); runGenerate();
   });
   var briefTimer = null;
@@ -5052,6 +5306,7 @@
       Array.prototype.forEach.call(row.children, function (x) { x.classList.toggle('on', x === b); });
     });
   });
+  if ($('btn-floor-dup')) $('btn-floor-dup').addEventListener('click', copyFloor);
   if ($('btn-st-save')) $('btn-st-save').addEventListener('click', saveStDialog);
   if ($('btn-st-cancel')) $('btn-st-cancel').addEventListener('click', closeStDialog);
   if ($('st-backdrop')) $('st-backdrop').addEventListener('click', closeStDialog);
@@ -5060,16 +5315,70 @@
   $('btn-rotate').addEventListener('click', function () {
     var it = selItem(); if (!it) return;
     var r = roomById(ui.sel.roomId);
-    var cx = it.x + it.w / 2, cy = it.y + it.h / 2;
-    var t = it.w; it.w = it.h; it.h = t;
-    it.rot = ((it.rot || 0) + 90) % 360;
-    it.x = cx - it.w / 2; it.y = cy - it.h / 2;
-    snapItem(it, r);
+    pushHistory();
+    setItemAngle(it, r, normDeg(it.rot) + 90);
     updateSelBar(); drawPlan(); save();
+  });
+  $('btn-dupe').addEventListener('click', duplicateItem);
+  function openAngle() {
+    var it = selItem(); if (!it) return;
+    var cur = Math.round(normDeg(it.rot));
+    $('angle-input').value = cur;
+    Array.prototype.forEach.call(document.querySelectorAll('#angle-chips [data-ang]'), function (b) {
+      b.classList.toggle('on', Number(b.getAttribute('data-ang')) === cur);
+    });
+    $('angle-backdrop').hidden = false;
+    $('angle-dialog').hidden = false;
+  }
+  function closeAngle() {
+    $('angle-backdrop').hidden = true;
+    $('angle-dialog').hidden = true;
+  }
+  function applyAngle() {
+    var it = selItem(); if (!it) return;
+    var r = roomById(ui.sel.roomId);
+    var a = Number($('angle-input').value);
+    if (!isFinite(a)) a = 0;
+    pushHistory();
+    setItemAngle(it, r, a);
+    closeAngle();
+    updateSelBar(); drawPlan(); save();
+    toast('الزاوية بقت ' + Math.round(normDeg(it.rot)) + '°');
+  }
+  $('btn-angle').addEventListener('click', openAngle);
+  $('btn-angle-cancel').addEventListener('click', closeAngle);
+  $('angle-backdrop').addEventListener('click', closeAngle);
+  $('btn-angle-apply').addEventListener('click', applyAngle);
+  $('angle-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyAngle(); } });
+  Array.prototype.forEach.call(document.querySelectorAll('#angle-chips [data-ang]'), function (b) {
+    b.addEventListener('click', function () {
+      $('angle-input').value = b.getAttribute('data-ang');
+      Array.prototype.forEach.call(document.querySelectorAll('#angle-chips [data-ang]'), function (x) {
+        x.classList.toggle('on', x === b);
+      });
+    });
+  });
+
+  /* الرجوع والتقدّم + اللزق على الشبكة */
+  $('btn-undo').addEventListener('click', undoStep);
+  $('btn-redo').addEventListener('click', redoStep);
+  $('btn-snap').addEventListener('click', function () {
+    snapOn = !snapOn;
+    try { localStorage.setItem('ahmod.snap', snapOn ? '1' : '0'); } catch (e) {}
+    $('btn-snap').classList.toggle('on', snapOn);
+    toast(snapOn ? 'اللزق على الشبكة شغال' : 'اللزق على الشبكة مقفول — تحريك حر');
+    drawPlan();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    var k = (e.key || '').toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); undoStep(); }
+    else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redoStep(); }
   });
   function resizeItem(delta) {
     var it = selItem(); if (!it) return;
     var r = roomById(ui.sel.roomId);
+    pushHistory();
     var nw = Math.max(MIN_SIZE, it.w + delta);
     if (it.x + nw > r.w) nw = Math.max(MIN_SIZE, r.w - it.x);
     it.w = nw;
@@ -5080,6 +5389,7 @@
     var it = selItem(); if (!it) return;
     var r = roomById(ui.sel.roomId); if (!r) return;
     if (it.realChairs) { toast('الكراسي مركبة حوالين الترابيزة — اسحبها زي ما تحب'); return; }
+    pushHistory();
     var res = chairsAround(it, r);
     if (!res.made) { toast('مفيش مكان للكراسي — بعّد الترابيزة عن الحيطة'); return; }
     toast('اتحط ' + res.made + ' كراسي' + (res.skipped ? '، و' + res.skipped + ' مش لاقيين مكان' : ''));
@@ -5090,6 +5400,7 @@
   $('btn-delete').addEventListener('click', function () {
     var it = selItem(); if (!it) return;
     var r = roomById(ui.sel.roomId);
+    pushHistory();
     r.items = r.items.filter(function (x) { return x !== it; });
     ui.sel = null; updateSelBar(); drawPlan(); save();
     toast('اتشالت');
@@ -5097,6 +5408,7 @@
   $('btn-edit-room').addEventListener('click', function () { openRoomDialog('edit'); });
   $('btn-delete-room').addEventListener('click', function () {
     if (!ui.sel || ui.sel.type !== 'room') return;
+    pushHistory();
     state.rooms = state.rooms.filter(function (x) { return x.id !== ui.sel.id; });
     ui.sel = null;
     updateSelBar(); drawPlan(); save();
@@ -5104,6 +5416,7 @@
   });
   $('btn-dialog-delete').addEventListener('click', function () {
     if (!ui.sel || ui.sel.type !== 'room') { closeOverlay(); return; }
+    pushHistory();
     state.rooms = state.rooms.filter(function (x) { return x.id !== ui.sel.id; });
     ui.sel = null;
     closeOverlay(); updateSelBar(); drawPlan(); save();
@@ -5159,6 +5472,15 @@
   window.addEventListener('pagehide', cloudFlush);
   document.addEventListener('visibilitychange', function () { if (document.hidden) cloudFlush(); });
   $('project-name').value = state.project || '';
+  if ($('btn-snap')) $('btn-snap').classList.toggle('on', snapOn);
+  hist = [snapNow()];
+  hi = 0;
+  updateUndoBtns();
+  if (state.rooms.length) {
+    setTimeout(function () { toast('رجعنا آخر مشروع: ' + (state.project || 'من غير اسم')); }, 900);
+  }
+  window.addEventListener('pagehide', saveNow);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) saveNow(); });
   renderFloors();
   resizeCanvas();
   drawPlan();
