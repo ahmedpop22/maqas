@@ -392,3 +392,11 @@ body.view-mode .stage{border-radius:0;box-shadow:none;border:0}
   background:rgba(255,255,255,.18);color:#fff;border-radius:9px;padding:5px 10px;
   font-size:12px;font-weight:700;
 }
+
+.lib-item.lifted{transform:scale(1.05);box-shadow:0 6px 18px rgba(31,111,74,.28);border-color:#1f6f4e}
+.lib-icon img{display:block;width:34px;height:34px;pointer-events:none}
+.library-grid{-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.lib-item{touch-action:pan-y}
+
+.sheet.soft-hide{opacity:0;pointer-events:none;transform:translateY(70%);transition:opacity .12s ease,transform .12s ease}
+.sheet-backdrop.soft-hide{opacity:0;pointer-events:none}

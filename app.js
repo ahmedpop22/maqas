@@ -1200,6 +1200,7 @@
       if (act && act.board) applyBoard(act.board);
       $('project-name').value = state.project || '';
       renderFloors();
+      if (state.rooms.length) fitView();
       drawPlan();
     }).catch(function () {});
   }
@@ -2415,7 +2416,7 @@
 
   /* كاميرا حرة: المقياس ثابت والتحريك مش مربوط بحافة */
   var cam = { base: 1, fx: 250, fy: 200, zoom: 1, panX: 0, panY: 0 };
-  var ZMIN = 0.25, ZMAX = 6;
+  var ZMIN = 0.05, ZMAX = 6;
   function computeView() {
     var s = cam.base * cam.zoom;
     return { s: s, ox: cw / 2 - cam.fx * s + cam.panX, oy: ch / 2 - cam.fy * s + cam.panY };
@@ -2691,6 +2692,7 @@
       window.__view = { s: view.s, ox: view.ox, oy: view.oy, panX: ui.panX, panY: ui.panY, cw: cw, ch: ch,
         mode: ui.mode, g: gesture && gesture.type, tags: tagBoxes, sel: ui.sel,
         cam: { base: cam.base, zoom: cam.zoom, panX: cam.panX, panY: cam.panY, fx: cam.fx, fy: cam.fy },
+        ghost: ui.ghost ? { x: ui.ghost.x, y: ui.ghost.y, n: ui.ghost.item.n } : null,
         opens: opensArr().map(function (o) {
           var w = wallById(o.wallId); if (!w) return null;
           var an = Math.atan2(w.y2 - w.y1, w.x2 - w.x1);
@@ -4515,12 +4517,14 @@
       grid.appendChild(em);
       return;
     }
+    var io = libObserver();
     list.forEach(function (f) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'lib-item';
       b.innerHTML = '<span class="lib-icon"></span><span class="lib-text"><span class="lib-name"></span><span class="lib-size"></span></span>';
-      b.querySelector('.lib-icon').appendChild(panelThumb(f));
+      b.__f = f;
+      if (io) io.observe(b); else paintTileIcon(b);
       b.querySelector('.lib-name').textContent = f.n;
       var sizeTxt = (f.kind === 'door' || f.kind === 'window') ? ('عرض ' + f.w + ' سم')
         : f.kind === 'column' ? ('مقاس ' + (f.d || 30) + ' سم')
@@ -4530,6 +4534,42 @@
       b.addEventListener('pointerdown', function (ev) { panelDragStart(f, ev, b); });
       grid.appendChild(b);
     });
+  }
+  var THUMB_CACHE = {};
+  var libIO = null;
+  function thumbURL(f) {
+    var key = f.kind + '|' + (f.id || '') + '|' + f.w + 'x' + f.h + '|' + (f.shape || '');
+    if (THUMB_CACHE[key]) return THUMB_CACHE[key];
+    var url = panelThumb(f).toDataURL('image/png');
+    THUMB_CACHE[key] = url;
+    return url;
+  }
+  function paintTileIcon(b) {
+    if (!b || b.__drawn || !b.__f) return;
+    var f = b.__f;
+    b.__drawn = true;
+    var box = b.querySelector('.lib-icon');
+    if (!box) return;
+    var img = document.createElement('img');
+    img.width = 34; img.height = 34; img.alt = ''; img.draggable = false;
+    img.src = thumbURL(f);
+    box.innerHTML = '';
+    box.appendChild(img);
+  }
+  /* الصور بتترسم بس لما القطعة تبان — عشان الشيت يفتح فورًا مهما طال
+     ليستة العفش، والسكرول ما يتعلّقش */
+  function libObserver() {
+    if (libIO || typeof IntersectionObserver === 'undefined') return libIO;
+    var grid = $('library-grid');
+    if (!grid) return null;
+    libIO = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        paintTileIcon(en.target);
+        libIO.unobserve(en.target);
+      });
+    }, { root: grid, rootMargin: '160px 0px' });
+    return libIO;
   }
   /* صورة صغيرة للقطعة في المكتبة */
   function thumbFor(f) {
@@ -4642,44 +4682,86 @@
     }
   }
   var pDrag = null;
-  function panelDragStart(f, ev, tile) {
-    if (f.kind === 'room') { ev.preventDefault(); openRoomDialog('new', f.preset); return; }
-    ev.preventDefault();
-    try { tile.setPointerCapture(ev.pointerId); } catch (e) {}
-    pDrag = { f: f, x0: ev.clientX, y0: ev.clientY, started: false, id: ev.pointerId, tile: tile };
-    tile.addEventListener('pointermove', pDragMove);
-    tile.addEventListener('pointerup', pDragEnd);
-    tile.addEventListener('pointercancel', pDragEnd);
-  }
-  function pDragMove(ev) {
-    if (!pDrag || ev.pointerId !== pDrag.id) return;
-    if (!pDrag.started) {
-      if (Math.hypot(ev.clientX - pDrag.x0, ev.clientY - pDrag.y0) < 12) return;
-      pDrag.started = true;
-      closeOverlay();
-      ui.ghost = { item: pDrag.f, x: 0, y: 0 };
-      showGhostBar(true, pDrag.f.n);
-    }
-    var rect = canvas.getBoundingClientRect();
-    var px = ev.clientX - rect.left, py = ev.clientY - rect.top;
-    ui.ghost.x = toWorldX(px);
-    ui.ghost.y = toWorldY(py);
+  /* دوسة على قطعة = اختيار مقصود. السحب لازم يبدأ بعد ثبات الإصبع (٢٢٠ مللي)
+     عشان السكرول جوه المكتبة ما يختارش ولا يحط حاجة أبدًا. */
+  function panelTap(f) {
+    if (f.kind === 'room') { openRoomDialog('new', f.preset); return; }
+    closeOverlay();
+    var c0 = { x: (cw / 2 - view.ox) / view.s, y: (ch / 2 - view.oy) / view.s };
+    ui.ghost = { item: f, x: c0.x, y: c0.y };
+    showGhostBar(true, f.n);
     drawPlan();
+    toast('اسحب ' + f.n + ' في مكانه');
   }
-  function pDragEnd(ev) {
-    if (!pDrag || ev.pointerId !== pDrag.id) return;
-    var d = pDrag;
-    pDrag = null;
-    if (!d.started) {
-      closeOverlay();
-      var c0 = { x: (cw / 2 - view.ox) / view.s, y: (ch / 2 - view.oy) / view.s };
-      ui.ghost = { item: d.f, x: c0.x, y: c0.y };
-      showGhostBar(true, d.f.n);
-      drawPlan();
-      toast('اسحب ' + d.f.n + ' في مكانه');
-      return;
+  function panelDragStart(f, ev, tile) {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    if (pDrag) pDrag.cleanup();
+    var pd = {
+      f: f, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY,
+      lx: ev.clientX, ly: ev.clientY, tile: tile, armed: false, moved: false, timer: null
+    };
+    pDrag = pd;
+    function cleanup() {
+      if (pd.timer) { clearTimeout(pd.timer); pd.timer = null; }
+      document.removeEventListener('pointermove', onMove, true);
+      document.removeEventListener('pointerup', onUp, true);
+      document.removeEventListener('pointercancel', onCancel, true);
+      tile.classList.remove('lifted');
+      if (pDrag === pd) pDrag = null;
     }
-    commitGhost({ x: ui.ghost.x, y: ui.ghost.y });
+    pd.cleanup = cleanup;
+    function arm() {
+      if (pDrag !== pd || pd.armed) return;
+      if (f.kind === 'room') { cleanup(); return; }
+      pd.armed = true;
+      tile.classList.add('lifted');
+      softCloseOverlay();
+      var rect = canvas.getBoundingClientRect();
+      ui.ghost = { item: f, x: 0, y: 0 };
+      var px = Math.min(Math.max(pd.lx, rect.left + 2), rect.right - 2);
+      var py = Math.min(Math.max(pd.ly, rect.top + 2), rect.bottom - 2);
+      ui.ghost.x = toWorldX(px - rect.left);
+      ui.ghost.y = toWorldY(py - rect.top);
+      showGhostBar(true, f.n);
+      drawPlan();
+    }
+    function onMove(e) {
+      if (e.pointerId !== pd.id) return;
+      pd.lx = e.clientX; pd.ly = e.clientY;
+      if (!pd.armed) {
+        if (Math.hypot(e.clientX - pd.x0, e.clientY - pd.y0) > 10) cleanup();
+        return;
+      }
+      pd.moved = true;
+      if (e.cancelable) e.preventDefault();
+      var rect = canvas.getBoundingClientRect();
+      if (ui.ghost) {
+        ui.ghost.x = toWorldX(e.clientX - rect.left);
+        ui.ghost.y = toWorldY(e.clientY - rect.top);
+        drawPlan();
+      }
+    }
+    function onUp(e) {
+      if (e.pointerId !== pd.id) return;
+      var armed = pd.armed, moved = pd.moved;
+      cleanup();
+      closeOverlay();
+      if (armed && moved) { commitGhost({ x: ui.ghost.x, y: ui.ghost.y }); return; }
+      if (armed && !moved) { ui.ghost = null; showGhostBar(false); drawPlan(); }
+      if (Math.hypot(pd.lx - pd.x0, pd.ly - pd.y0) <= 10) panelTap(pd.f);
+    }
+    function onCancel(e) {
+      if (e.pointerId !== pd.id) return;
+      var armed = pd.armed, moved = pd.moved;
+      cleanup();
+      closeOverlay();
+      if (armed && moved && ui.ghost) commitGhost({ x: ui.ghost.x, y: ui.ghost.y });
+      else if (armed) { ui.ghost = null; showGhostBar(false); drawPlan(); }
+    }
+    pd.timer = setTimeout(arm, 220);
+    document.addEventListener('pointermove', onMove, true);
+    document.addEventListener('pointerup', onUp, true);
+    document.addEventListener('pointercancel', onCancel, true);
   }
   function drawGhost() {
     var g = ui.ghost;
@@ -5568,10 +5650,22 @@
 
   /* ---------------- الطبقات ---------------- */
   function openOverlay(which) {
+    $('library-sheet').classList.remove('soft-hide');
+    $('library-backdrop').classList.remove('soft-hide');
     if (which === 'library') { $('library-backdrop').hidden = false; $('library-sheet').hidden = false; }
     else { $('dialog-backdrop').hidden = false; $('room-dialog').hidden = false; }
   }
+  /* إخفاء ناعم: بنسيب الشيت في الصفحة (مش hidden) عشان إشارة الإصبع
+     اللي بدأت السحب ما تتلغيش في نص الطريق */
+  function softCloseOverlay() {
+    $('library-sheet').classList.add('soft-hide');
+    $('library-backdrop').classList.add('soft-hide');
+    $('dialog-backdrop').hidden = true;
+    $('room-dialog').hidden = true;
+  }
   function closeOverlay() {
+    $('library-sheet').classList.remove('soft-hide');
+    $('library-backdrop').classList.remove('soft-hide');
     $('library-backdrop').hidden = true;
     $('library-sheet').hidden = true;
     $('dialog-backdrop').hidden = true;
@@ -5900,6 +5994,7 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) saveNow(); });
   renderFloors();
   resizeCanvas();
+  if (state.rooms.length) fitView();
   drawPlan();
   if (!state.rooms.length) setTimeout(function () { toast('ابدأ: اضغط «+ إضافة» واختار أوضة من المكتبة'); }, 700);
 
