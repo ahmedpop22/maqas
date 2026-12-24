@@ -56,24 +56,16 @@
       </button>
     </div>
     <div class="warn-bar" id="warn" hidden></div>
+    <div class="ghost-bar" id="ghost-bar" hidden>
+      <span id="ghost-name">—</span>
+      <button class="ghost-cancel" id="btn-ghost-cancel" type="button">إلغاء</button>
+    </div>
     <div class="mode-hint" id="mode-hint">اسحب العفش بإيدك. اضغط على الأوضة عشان تختارها.</div>
-  </div>
-
-  <div class="wall-tools" id="wall-tools" hidden>
-    <button class="chip on" data-wt="wall" type="button">حيطة</button>
-    <button class="chip" data-wt="door" type="button">باب</button>
-    <button class="chip" data-wt="window" type="button">شباك</button>
-    <button class="chip" data-wt="column" type="button">عمود</button>
   </div>
 
   <div class="toolbar">
     <button class="btn btn-outline" id="btn-add-room">+ أوضة</button>
-    <button class="btn btn-primary" id="btn-open-library">+ عفش</button>
-    <div class="mode-switch" role="group" aria-label="وضع التحريك">
-      <button id="btn-mode-furn" class="on">عفش</button>
-      <button id="btn-mode-room">أوض</button>
-      <button id="btn-mode-wall">حيط</button>
-    </div>
+    <button class="btn btn-primary" id="btn-open-library">+ إضافة</button>
   </div>
 
 </main>
@@ -131,13 +123,13 @@
 <div class="sheet" id="library-sheet" hidden>
   <div class="sheet-handle"></div>
   <div class="sheet-head">
-    <h3>مكتبة العفش</h3>
+    <h3>إضافة</h3>
     <button class="icon-btn" id="btn-close-library" aria-label="قفل">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
   </div>
   <div class="lib-search">
-    <input id="library-search" type="search" placeholder="دور على أي قطعة بالاسم…" autocomplete="off" enterkeyhint="search">
+    <input id="library-search" type="search" placeholder="دور على أوضة أو باب أو شباك أو عفش…" autocomplete="off" enterkeyhint="search">
     <span id="library-count" class="lib-count"></span>
   </div>
   <div class="chips" id="library-chips"></div>

@@ -645,7 +645,7 @@
     applyBoard(p.board);
     state.project = p.name;
     ui.sel = null;
-    ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+    fitView();
     $('project-name').value = p.name;
     closeProjects();
     updateSelBar();
@@ -664,7 +664,7 @@
     writeProj(s);
     applyBoard(p.board);
     ui.sel = null;
-    ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+    fitView();
     $('project-name').value = state.project || '';
     closeProjects();
     updateSelBar();
@@ -686,7 +686,7 @@
       writeProj(s);
       applyBoard(s.list.length ? s.list[0].board : null);
       ui.sel = null;
-      ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+      fitView();
       $('project-name').value = state.project || '';
       updateSelBar();
       renderFloors();
@@ -1108,7 +1108,7 @@
     state.project = p.name;
     $('project-name').value = p.name;
     ui.sel = null;
-    ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+    fitView();
     closeBp();
     updateSelBar();
     renderFloors();
@@ -1285,7 +1285,7 @@
       $('view-open').setAttribute('href', shareBase() + '?copy=' + slug);
       $('view-make').setAttribute('href', shareBase());
       resizeCanvas();
-      ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+      fitView();
       drawPlan();
     }).catch(function () {
       $('view-name').textContent = 'مش عارف أفتح اللينك';
@@ -2413,24 +2413,32 @@
     return { x: a, y: b, w: Math.max(100, c - a), h: Math.max(100, d - b) };
   }
 
-  function computeView(zoom, panX, panY) {
-    var bb = bounds();
-    var padX = 44, padY = 48;
-    var s = Math.min((cw - padX * 2) / (bb.w + WALL * 2), (ch - padY * 2) / (bb.h + WALL * 2)) * zoom;
-    return {
-      s: s,
-      ox: (cw - (bb.w + WALL * 2) * s) / 2 + WALL * s + panX - bb.x * s,
-      oy: (ch - (bb.h + WALL * 2) * s) / 2 + WALL * s + panY - bb.y * s
-    };
+  /* كاميرا حرة: المقياس ثابت والتحريك مش مربوط بحافة */
+  var cam = { base: 1, fx: 250, fy: 200, zoom: 1, panX: 0, panY: 0 };
+  var ZMIN = 0.25, ZMAX = 6;
+  function computeView() {
+    var s = cam.base * cam.zoom;
+    return { s: s, ox: cw / 2 - cam.fx * s + cam.panX, oy: ch / 2 - cam.fy * s + cam.panY };
   }
   function fitView() {
-    var v0 = computeView(ui.zoom, 0, 0);
     var bb = bounds();
-    var maxX = Math.max(0, ((bb.w + WALL * 2) * v0.s - cw) / 2 + 30);
-    var maxY = Math.max(0, ((bb.h + WALL * 2) * v0.s - ch) / 2 + 30);
-    ui.panX = Math.max(-maxX, Math.min(maxX, ui.panX));
-    ui.panY = Math.max(-maxY, Math.min(maxY, ui.panY));
-    view = computeView(ui.zoom, ui.panX, ui.panY);
+    var w = Math.max(80, bb.w + WALL * 2), h = Math.max(80, bb.h + WALL * 2);
+    cam.base = Math.min((cw - 88) / w, (ch - 96) / h);
+    if (!isFinite(cam.base) || cam.base <= 0.01) cam.base = 1;
+    cam.fx = bb.x + bb.w / 2;
+    cam.fy = bb.y + bb.h / 2;
+    cam.zoom = 1;
+    cam.panX = 0;
+    cam.panY = 0;
+    view = computeView();
+  }
+  function zoomAt(mx, my, factor) {
+    var before = { x: (mx - view.ox) / view.s, y: (my - view.oy) / view.s };
+    cam.zoom = Math.max(ZMIN, Math.min(ZMAX, cam.zoom * factor));
+    var nv = computeView();
+    cam.panX += mx - (nv.ox + before.x * nv.s);
+    cam.panY += my - (nv.oy + before.y * nv.s);
+    view = computeView();
   }
   function toScreenX(x) { return view.ox + x * view.s; }
   function toScreenY(y) { return view.oy + y * view.s; }
@@ -2568,7 +2576,7 @@
   }
 
   function drawPlan() {
-    if (gesture && gesture.v0) view = gesture.v0; else fitView();
+    view = computeView();
     tagBoxes = {};
 
     autoOpenings();
@@ -2666,6 +2674,8 @@
       });
     });
 
+    if (ui.ghost) drawGhost();
+
     // 5ب) تحذير التراكب
     if (!gesture) {
       computeProblems();
@@ -2680,6 +2690,7 @@
     if (qs && qs.get('dbg') === '1') {
       window.__view = { s: view.s, ox: view.ox, oy: view.oy, panX: ui.panX, panY: ui.panY, cw: cw, ch: ch,
         mode: ui.mode, g: gesture && gesture.type, tags: tagBoxes, sel: ui.sel,
+        cam: { base: cam.base, zoom: cam.zoom, panX: cam.panX, panY: cam.panY, fx: cam.fx, fy: cam.fy },
         opens: opensArr().map(function (o) {
           var w = wallById(o.wallId); if (!w) return null;
           var an = Math.atan2(w.y2 - w.y1, w.x2 - w.x1);
@@ -2877,66 +2888,56 @@
     var ids = Object.keys(pointers);
     if (ids.length === 2) {
       var a = pointers[ids[0]], b = pointers[ids[1]];
-      gesture = { type: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), z0: ui.zoom, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+      gesture = { type: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), z0: cam.zoom };
       return;
     }
     if (ids.length > 2) return;
 
     var wx = toWorldX(p.x), wy = toWorldY(p.y);
 
-    // مقبض اسم الأوضة: اسحب الأوضة من هنا في أي وضع
+    if (ui.ghost) {
+      gesture = { type: 'ghost', sx: p.x, sy: p.y, moved: true };
+      ui.ghost.x = toWorldX(p.x);
+      ui.ghost.y = toWorldY(p.y);
+      drawPlan();
+      return;
+    }
+
+    // مفيش أوضاع: اللي بتلمسه بيتسحب على طول
     var tg = tagHit(p.x, p.y);
     if (tg) {
       select({ type: 'room', id: tg.id });
       pushHistory();
       gesture = { type: 'dragRoom', room: tg, dx: wx - tg.x, dy: wy - tg.y, moved: false, sx: p.x, sy: p.y,
-        ox: tg.x, oy: tg.y, attached: roomAttach(tg), v0: { s: view.s, ox: view.ox, oy: view.oy } };
+        ox: tg.x, oy: tg.y, attached: roomAttach(tg) };
       return;
     }
-
-    // أبواب وشبابيك وأعمدة: بتتسحب في أي وضع
     var eop = hitOpening(wx, wy);
     if (eop) {
       pushHistory();
-      gesture = { type: 'dragOpening', op: eop, moved: false, sx: p.x, sy: p.y, v0: { s: view.s, ox: view.ox, oy: view.oy } };
+      gesture = { type: 'dragOpening', op: eop, moved: false, sx: p.x, sy: p.y };
       return;
     }
     var ecol = hitCol(wx, wy);
     if (ecol) {
       pushHistory();
-      gesture = { type: 'dragColumn', col: ecol, moved: false, sx: p.x, sy: p.y, v0: { s: view.s, ox: view.ox, oy: view.oy } };
+      gesture = { type: 'dragColumn', col: ecol, moved: false, sx: p.x, sy: p.y };
       return;
     }
-
-    if (ui.mode === 'room') {
-      var rr = hitRoom(wx, wy);
-      if (rr) {
-        select({ type: 'room', id: rr.id });
-        pushHistory();
-        gesture = { type: 'dragRoom', room: rr, dx: wx - rr.x, dy: wy - rr.y, moved: false, sx: p.x, sy: p.y,
-          ox: rr.x, oy: rr.y, attached: roomAttach(rr), v0: { s: view.s, ox: view.ox, oy: view.oy } };
-      } else {
-        gesture = { type: 'pan', x: p.x, y: p.y, moved: false };
-      }
-      return;
-    }
-
-    if (ui.mode === 'wall') {
-      if (!state.rooms.length) { toast('ابدأ بأول أوضة الأول'); return; }
-      wallToolDown(wx, wy, p);
-      return;
-    }
-
     var hit = hitItem(wx, wy);
     if (hit) {
       select({ type: 'item', id: hit.item.id, roomId: hit.room.id });
       pushHistory();
-      gesture = { type: 'dragItem', v0: { s: view.s, ox: view.ox, oy: view.oy }, room: hit.room, item: hit.item, dx: wx - (hit.room.x + hit.item.x), dy: wy - (hit.room.y + hit.item.y), moved: false, sx: p.x, sy: p.y };
+      gesture = { type: 'dragItem', room: hit.room, item: hit.item, dx: wx - (hit.room.x + hit.item.x), dy: wy - (hit.room.y + hit.item.y), moved: false, sx: p.x, sy: p.y };
+      return;
+    }
+    var hw = hitWall(wx, wy);
+    if (hw) {
+      gesture = { type: 'wallTap', wall: hw, moved: false, sx: p.x, sy: p.y };
       return;
     }
     var r2 = hitRoom(wx, wy);
-    if (r2) select({ type: 'room', id: r2.id });
-    else select(null);
+    if (r2) select({ type: 'room', id: r2.id }); else select(null);
     gesture = { type: 'pan', x: p.x, y: p.y, moved: false };
   });
 
@@ -2948,12 +2949,14 @@
     if (gesture && gesture.type === 'pinch' && ids.length >= 2) {
       var a = pointers[ids[0]], b = pointers[ids[1]];
       var d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (gesture.d0 > 0) {
-        var wx = (gesture.cx - view.ox) / view.s, wy = (gesture.cy - view.oy) / view.s;
-        ui.zoom = Math.max(0.6, Math.min(5, gesture.z0 * (d / gesture.d0)));
-        var v = computeView(ui.zoom, 0, 0);
-        ui.panX = gesture.cx - v.ox - wx * v.s;
-        ui.panY = gesture.cy - v.oy - wy * v.s;
+      if (gesture.d0 > 0 && d > 1) {
+        var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        var anchor = { x: (mx - view.ox) / view.s, y: (my - view.oy) / view.s };
+        cam.zoom = Math.max(ZMIN, Math.min(ZMAX, gesture.z0 * (d / gesture.d0)));
+        var nv = computeView();
+        cam.panX += mx - (nv.ox + anchor.x * nv.s);
+        cam.panY += my - (nv.oy + anchor.y * nv.s);
+        view = computeView();
         drawPlan();
       }
       return;
@@ -2979,6 +2982,12 @@
       snapRoom(rm);
       applyAttached(gesture.attached, rm.x - gesture.ox, rm.y - gesture.oy);
       drawPlan();
+    } else if (gesture.type === 'ghost') {
+      if (ui.ghost) {
+        ui.ghost.x = toWorldX(p.x);
+        ui.ghost.y = toWorldY(p.y);
+        drawPlan();
+      }
     } else if (gesture.type === 'dragOpening') {
       if (!gesture.moved && Math.hypot(p.x - gesture.sx, p.y - gesture.sy) < 4) return;
       gesture.moved = true;
@@ -3003,9 +3012,10 @@
       drawPlan();
     } else if (gesture.type === 'pan') {
       var dx = p.x - gesture.x, dy = p.y - gesture.y;
-      if (Math.abs(dx) + Math.abs(dy) > 3) gesture.moved = true;
-      ui.panX += dx; ui.panY += dy;
+      if (Math.abs(dx) + Math.abs(dy) > 2) gesture.moved = true;
+      cam.panX += dx; cam.panY += dy;
       gesture.x = p.x; gesture.y = p.y;
+      view = computeView();
       drawPlan();
     }
   });
@@ -3028,6 +3038,17 @@
         openStDialog('wall', { x1: gw.x0, y1: gw.y0, x2: gw.x1, y2: gw.y1, t: ST_T });
         return;
       }
+      if (gesture && gesture.type === 'ghost') {
+        gesture = null;
+        if (ui.ghost) commitGhost({ x: ui.ghost.x, y: ui.ghost.y });
+        return;
+      }
+      if (gesture && gesture.type === 'wallTap') {
+        var wt = gesture;
+        gesture = null;
+        if (!wt.moved) openStDialog('wall', wt.wall);
+        return;
+      }
       if (gesture && (gesture.type === 'dragOpening' || gesture.type === 'dragColumn')) {
         var gg = gesture;
         gesture = null;
@@ -3047,7 +3068,7 @@
         save();
         drawPlan();
       }
-      if (gesture && gesture.type === 'pan' && !gesture.moved) handleDoubleTap({ x: gesture.x, y: gesture.y });
+      if (gesture && gesture.type === 'pan' && !gesture.moved) select(null);
       gesture = null;
     }
   }
@@ -3055,29 +3076,10 @@
   canvas.addEventListener('pointercancel', endPointer);
   canvas.addEventListener('wheel', function (e) {
     e.preventDefault();
-    ui.zoom = Math.max(0.6, Math.min(5, ui.zoom * (e.deltaY < 0 ? 1.12 : 0.9)));
+    var p = localPoint(e);
+    zoomAt(p.x, p.y, e.deltaY < 0 ? 1.12 : 0.9);
     drawPlan();
   }, { passive: false });
-
-  var lastTap = { t: 0, x: 0, y: 0 };
-  function handleDoubleTap(p) {
-    var now = Date.now();
-    if (now - lastTap.t < 330 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 34) {
-      lastTap.t = 0;
-      if (ui.zoom > 1.2) { ui.zoom = 1; ui.panX = 0; ui.panY = 0; }
-      else {
-        var wx = (p.x - view.ox) / view.s, wy = (p.y - view.oy) / view.s;
-        ui.zoom = 2.4;
-        var v = computeView(ui.zoom, 0, 0);
-        ui.panX = p.x - v.ox - wx * v.s;
-        ui.panY = p.y - v.oy - wy * v.s;
-      }
-      drawPlan();
-      return true;
-    }
-    lastTap = { t: now, x: p.x, y: p.y };
-    return false;
-  }
 
   function snapItem(it, r) {
     var G = 5;
@@ -3415,7 +3417,7 @@
     state.rooms = state.floors[i].rooms;
     ui.sel = null;
     updateSelBar();
-    ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+    fitView();
     renderFloors();
     drawPlan();
     save();
@@ -3466,7 +3468,7 @@
     state.rooms = f.rooms;
     ui.sel = null;
     updateSelBar();
-    ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+    fitView();
     closeFloorDialog();
     renderFloors();
     drawPlan();
@@ -4300,7 +4302,7 @@
     state.active = 0;
     state.rooms = floors[0].rooms;
     ui.sel = null;
-    ui.zoom = 1; ui.panX = 0; ui.panY = 0;
+    fitView();
     closeGen();
     updateSelBar();
     renderFloors();
@@ -4322,7 +4324,7 @@
 
   /* ---------------- الأوض ---------------- */
   var dlgMode = 'new';
-  function openRoomDialog(mode) {
+  function openRoomDialog(mode, preset) {
     dlgMode = mode;
     var r = mode === 'edit' && ui.sel && ui.sel.type === 'room' ? roomById(ui.sel.id) : null;
     $('dialog-title').textContent = mode === 'edit' ? 'تعديل الأوضة' : 'أوضة جديدة';
@@ -4333,7 +4335,12 @@
     $('dialog-error').hidden = true;
     renderPresets();
     openOverlay('dialog');
-    setTimeout(function () { if (mode === 'new') $('in-name').focus(); }, 80);
+    if (preset) {
+      $('in-name').value = preset.n;
+      $('in-w').value = preset.w;
+      $('in-h').value = preset.h;
+    }
+    setTimeout(function () { if (mode === 'new' && !preset) $('in-name').focus(); }, 80);
   }
   function renderPresets() {
     var box = $('room-presets');
@@ -4411,10 +4418,39 @@
     if (c) return c;
     return state.rooms[0] || null;
   }
+  var OPEN_ITEMS = [
+    { t: 'door', n: 'باب ٧٠', w: 70, al: 'ابواب بيبان' },
+    { t: 'door', n: 'باب ٨٠', w: 80, al: 'ابواب بيبان' },
+    { t: 'door', n: 'باب ٩٠', w: 90, al: 'ابواب بيبان' },
+    { t: 'door', n: 'باب ١٠٠', w: 100, al: 'ابواب بيبان' },
+    { t: 'door', n: 'باب حمام ٧٠', w: 70, al: 'ابواب حمام' },
+    { t: 'door', n: 'باب مزدوج ١٦٠', w: 160, al: 'ابواب' },
+    { t: 'window', n: 'شباك ٨٠', w: 80, al: 'شبابيك نوافذ' },
+    { t: 'window', n: 'شباك ١٢٠', w: 120, al: 'شبابيك نوافذ' },
+    { t: 'window', n: 'شباك ١٦٠', w: 160, al: 'شبابيك نوافذ' },
+    { t: 'window', n: 'شباك ٢٠٠', w: 200, al: 'شبابيك نوافذ' },
+    { t: 'window', n: 'شباك حمام ٦٠', w: 60, al: 'شبابيك حمام' },
+    { t: 'window', n: 'شباك مطبخ ١٠٠', w: 100, al: 'شبابيك مطبخ' },
+    { t: 'column', n: 'عمود ٣٠', d: 30, al: 'اعمدة خرسانة' },
+    { t: 'column', n: 'عمود ٤٠', d: 40, al: 'اعمدة' },
+    { t: 'column', n: 'عمود دائري ٣٠', d: 30, shape: 'round', al: 'اعمدة دايرة' }
+  ];
+  function panelItems() {
+    var out = [];
+    ROOM_PRESETS.forEach(function (p, i) {
+      out.push({ kind: 'room', id: 'rm' + i, n: (p.n.indexOf('أوضة') === 0 ? p.n : 'أوضة ' + p.n), w: Math.round(p.w * 100), h: Math.round(p.h * 100), preset: p, cat: 'rooms' });
+    });
+    OPEN_ITEMS.forEach(function (o, i) {
+      out.push({ kind: o.t, id: 'op' + i, n: o.n, w: o.w, d: o.d, shape: o.shape, al: o.al, cat: 'open' });
+    });
+    LIB.forEach(function (f) {
+      out.push({ kind: 'furn', id: f.k, n: f.n, al: f.al, w: f.w, h: f.h, f: f, cat: f.cat });
+    });
+    return out;
+  }
+  var PANEL_CATS = [{ k: 'all', n: 'الكل' }, { k: 'rooms', n: 'أوض' }, { k: 'open', n: 'أبواب وشبابيك' }];
   function openLibrary() {
-    if (!state.rooms.length) { toast('ضيف أوضة الأول'); openRoomDialog('new'); return; }
-    var r = targetRoom();
-    ui.cat = catForRoom(r ? r.name : '');
+    ui.cat = state.rooms.length ? 'all' : 'rooms';
     ui.q = '';
     var si = $('library-search');
     if (si) si.value = '';
@@ -4449,7 +4485,8 @@
     var searching = norm(q).length > 0;
     chips.innerHTML = '';
     var activeChip = null;
-    CATS.forEach(function (c) {
+    var allChips = PANEL_CATS.concat(CATS);
+    allChips.forEach(function (c) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip' + (!searching && c.k === ui.cat ? ' on' : '');
@@ -4465,15 +4502,16 @@
     if (activeChip) setTimeout(function () { activeChip.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 30);
     var grid = $('library-grid');
     grid.innerHTML = '';
+    var pool = panelItems();
     var list = searching
-      ? LIB.filter(function (f) { return libMatches(f, q); })
-      : LIB.filter(function (f) { return f.cat === ui.cat; });
+      ? pool.filter(function (f) { return libMatches(f, q); })
+      : pool.filter(function (f) { return ui.cat === 'all' || f.cat === ui.cat; });
     var cnt = $('library-count');
     if (cnt) cnt.textContent = searching ? (list.length + ' نتيجة') : (list.length + ' قطعة');
     if (!list.length) {
       var em = document.createElement('div');
       em.className = 'lib-empty';
-      em.textContent = 'مفيش قطعة بالاسم ده. جرّب كلمة تانية زي «كنبة» أو «ترابيزة».';
+      em.textContent = 'مفيش حاجة بالاسم ده. جرّب «باب» أو «شباك» أو «سرير» أو «كنبة».';
       grid.appendChild(em);
       return;
     }
@@ -4482,10 +4520,14 @@
       b.type = 'button';
       b.className = 'lib-item';
       b.innerHTML = '<span class="lib-icon"></span><span class="lib-text"><span class="lib-name"></span><span class="lib-size"></span></span>';
-      b.querySelector('.lib-icon').appendChild(thumbFor(f));
+      b.querySelector('.lib-icon').appendChild(panelThumb(f));
       b.querySelector('.lib-name').textContent = f.n;
-      b.querySelector('.lib-size').textContent = (searching ? (CAT_N[f.cat] || '') + ' · ' : '') + f.w + ' × ' + f.h + ' سم';
-      b.addEventListener('click', function () { addItem(f); });
+      var sizeTxt = (f.kind === 'door' || f.kind === 'window') ? ('عرض ' + f.w + ' سم')
+        : f.kind === 'column' ? ('مقاس ' + (f.d || 30) + ' سم')
+        : f.kind === 'room' ? ((f.w / 100) + ' × ' + (f.h / 100) + ' م')
+        : f.w + ' × ' + f.h + ' سم';
+      b.querySelector('.lib-size').textContent = sizeTxt;
+      b.addEventListener('pointerdown', function (ev) { panelDragStart(f, ev, b); });
       grid.appendChild(b);
     });
   }
@@ -4504,6 +4546,194 @@
       (size - w) / 2, (size - h) / 2, 6);
     return c;
   }
+  function panelThumb(f) {
+    var c = document.createElement('canvas');
+    var size = 34, d = 2;
+    c.width = size * d; c.height = size * d;
+    c.style.width = size + 'px'; c.style.height = size + 'px';
+    var g = c.getContext('2d');
+    g.scale(d, d);
+    if (f.kind === 'room') {
+      g.fillStyle = 'rgba(210,228,215,.6)';
+      g.fillRect(6, 6, 22, 22);
+      g.strokeStyle = '#5b6459'; g.lineWidth = 2;
+      g.strokeRect(6, 6, 22, 22);
+      return c;
+    }
+    if (f.kind === 'door' || f.kind === 'window') {
+      g.strokeStyle = '#5b6459'; g.lineWidth = 3.4;
+      g.beginPath(); g.moveTo(3, 22); g.lineTo(13, 22); g.moveTo(21, 22); g.lineTo(31, 22); g.stroke();
+      g.strokeStyle = '#8f968a'; g.lineWidth = 1.6;
+      if (f.kind === 'door') {
+        g.beginPath(); g.moveTo(13, 22); g.lineTo(13, 14); g.stroke();
+        g.beginPath(); g.arc(13, 22, 8, -Math.PI / 2, 0); g.stroke();
+      } else {
+        g.beginPath(); g.moveTo(13, 18); g.lineTo(21, 18); g.moveTo(13, 26); g.lineTo(21, 26);
+        g.moveTo(13, 18); g.lineTo(13, 26); g.moveTo(21, 18); g.lineTo(21, 26); g.stroke();
+      }
+      return c;
+    }
+    if (f.kind === 'column') {
+      g.fillStyle = '#4a4f45';
+      if (f.shape === 'round') { g.beginPath(); g.arc(17, 17, 8, 0, Math.PI * 2); g.fill(); }
+      else g.fillRect(9, 9, 16, 16);
+      return c;
+    }
+    return thumbFor(f.f);
+  }
+  function roomAtPoint(x, y) {
+    for (var i = state.rooms.length - 1; i >= 0; i--) {
+      var r = state.rooms[i];
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r;
+    }
+    return null;
+  }
+  function showGhostBar(on, name) {
+    var el = $('ghost-bar');
+    if (!el) return;
+    el.hidden = !on;
+    if (on && $('ghost-name')) $('ghost-name').textContent = name || '';
+  }
+  function cancelGhost() {
+    ui.ghost = null;
+    showGhostBar(false);
+    drawPlan();
+  }
+  function commitGhost(pt) {
+    var g = ui.ghost;
+    ui.ghost = null;
+    showGhostBar(false);
+    if (!g) { drawPlan(); return; }
+    var it = g.item;
+    if (it.kind === 'furn') {
+      var r = roomAtPoint(pt.x, pt.y);
+      if (!r) { toast('حطها جوه أوضة'); drawPlan(); return; }
+      pushHistory();
+      var w = Math.min(it.f.w, r.w), h = Math.min(it.f.h, r.h);
+      var x = Math.max(0, Math.min(r.w - w, Math.round((pt.x - r.x - w / 2) / 5) * 5));
+      var y = Math.max(0, Math.min(r.h - h, Math.round((pt.y - r.y - h / 2) / 5) * 5));
+      var o = { id: uid('i'), k: it.f.k, name: it.f.n, x: x, y: y, w: w, h: h, rot: 0 };
+      r.items.push(o);
+      select({ type: 'item', id: o.id, roomId: r.id });
+      save(); drawPlan();
+      toast(it.n + ' اتحط في ' + r.name);
+      return;
+    }
+    if (it.kind === 'door' || it.kind === 'window') {
+      var wall = wallForPoint(pt.x, pt.y, 70);
+      if (!wall) { toast('قرّب من حيطة أو حافة أوضة'); drawPlan(); return; }
+      pushHistory();
+      var L = wallLen(wall);
+      var pos = ptSeg(pt.x, pt.y, wall.x1, wall.y1, wall.x2, wall.y2).t * L;
+      pos = Math.max(it.w / 2, Math.min(L - it.w / 2, Math.round(pos / 5) * 5));
+      opensArr().push({ id: uid('o'), wallId: wall.id, pos: pos, w: it.w, kind: it.kind });
+      save(); drawPlan();
+      toast(it.n + ' اتحط — تقدر تسحبه في أي وقت');
+      return;
+    }
+    if (it.kind === 'column') {
+      var rc = roomAtPoint(pt.x, pt.y);
+      if (!rc) { toast('حط العمود جوه أوضة'); drawPlan(); return; }
+      pushHistory();
+      colsArr().push({ id: uid('c'), x: Math.round(pt.x / 5) * 5, y: Math.round(pt.y / 5) * 5, d: it.d || 30, shape: it.shape || 'sq' });
+      save(); drawPlan();
+      toast('العمود اتحط');
+      return;
+    }
+  }
+  var pDrag = null;
+  function panelDragStart(f, ev, tile) {
+    if (f.kind === 'room') { ev.preventDefault(); openRoomDialog('new', f.preset); return; }
+    ev.preventDefault();
+    try { tile.setPointerCapture(ev.pointerId); } catch (e) {}
+    pDrag = { f: f, x0: ev.clientX, y0: ev.clientY, started: false, id: ev.pointerId, tile: tile };
+    tile.addEventListener('pointermove', pDragMove);
+    tile.addEventListener('pointerup', pDragEnd);
+    tile.addEventListener('pointercancel', pDragEnd);
+  }
+  function pDragMove(ev) {
+    if (!pDrag || ev.pointerId !== pDrag.id) return;
+    if (!pDrag.started) {
+      if (Math.hypot(ev.clientX - pDrag.x0, ev.clientY - pDrag.y0) < 12) return;
+      pDrag.started = true;
+      closeOverlay();
+      ui.ghost = { item: pDrag.f, x: 0, y: 0 };
+      showGhostBar(true, pDrag.f.n);
+    }
+    var rect = canvas.getBoundingClientRect();
+    var px = ev.clientX - rect.left, py = ev.clientY - rect.top;
+    ui.ghost.x = toWorldX(px);
+    ui.ghost.y = toWorldY(py);
+    drawPlan();
+  }
+  function pDragEnd(ev) {
+    if (!pDrag || ev.pointerId !== pDrag.id) return;
+    var d = pDrag;
+    pDrag = null;
+    if (!d.started) {
+      closeOverlay();
+      var c0 = { x: (cw / 2 - view.ox) / view.s, y: (ch / 2 - view.oy) / view.s };
+      ui.ghost = { item: d.f, x: c0.x, y: c0.y };
+      showGhostBar(true, d.f.n);
+      drawPlan();
+      toast('اسحب ' + d.f.n + ' في مكانه');
+      return;
+    }
+    commitGhost({ x: ui.ghost.x, y: ui.ghost.y });
+  }
+  function drawGhost() {
+    var g = ui.ghost;
+    if (!g) return;
+    var it = g.item, wx = g.x, wy = g.y;
+    ctx.save();
+    if (it.kind === 'furn') {
+      var r = roomAtPoint(wx, wy);
+      var w = r ? Math.min(it.f.w, r.w) : it.f.w, h = r ? Math.min(it.f.h, r.h) : it.f.h;
+      ctx.globalAlpha = .82;
+      paintItem(ctx, { k: it.f.k, name: '', x: wx - w / 2, y: wy - h / 2, w: w, h: h, rot: 0 },
+        false, view.s, view.ox, view.oy, 11);
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = r ? '#1f6f4a' : '#c0472c';
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(toScreenX(wx - w / 2), toScreenY(wy - h / 2), w * view.s, h * view.s);
+    } else if (it.kind === 'door' || it.kind === 'window') {
+      var wall = wallForPoint(wx, wy, 70);
+      if (wall) {
+        var L = wallLen(wall);
+        var pos = Math.max(it.w / 2, Math.min(L - it.w / 2, ptSeg(wx, wy, wall.x1, wall.y1, wall.x2, wall.y2).t * L));
+        var ang = Math.atan2(wall.y2 - wall.y1, wall.x2 - wall.x1);
+        var cx = wall.x1 + Math.cos(ang) * pos, cy = wall.y1 + Math.sin(ang) * pos;
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#1f6f4a';
+        ctx.lineWidth = Math.max(4, (wall.t || ST_T) * view.s);
+        ctx.beginPath();
+        ctx.moveTo(toScreenX(cx - Math.cos(ang) * it.w / 2), toScreenY(cy - Math.sin(ang) * it.w / 2));
+        ctx.lineTo(toScreenX(cx + Math.cos(ang) * it.w / 2), toScreenY(cy + Math.sin(ang) * it.w / 2));
+        ctx.stroke();
+      } else {
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#c0472c';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(toScreenX(wx), toScreenY(wy), 18, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else if (it.kind === 'column') {
+      var rc = roomAtPoint(wx, wy);
+      var dd = (it.d || 30) * view.s;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = rc ? '#1f6f4a' : '#c0472c';
+      ctx.lineWidth = 2;
+      if (it.shape === 'round') {
+        ctx.beginPath(); ctx.arc(toScreenX(wx), toScreenY(wy), dd / 2, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.strokeRect(toScreenX(wx) - dd / 2, toScreenY(wy) - dd / 2, dd, dd);
+      }
+    }
+    ctx.restore();
+  }
+
   function addItem(f) {
     var r = targetRoom();
     if (!r) { toast('ضيف أوضة الأول'); return; }
@@ -5451,11 +5681,12 @@
   $('dialog-backdrop').addEventListener('click', closeOverlay);
   $('library-backdrop').addEventListener('click', closeOverlay);
   $('btn-close-library').addEventListener('click', closeOverlay);
-  $('btn-zoom-in').addEventListener('click', function () { ui.zoom = Math.min(5, ui.zoom * 1.35); drawPlan(); });
-  $('btn-zoom-out').addEventListener('click', function () { ui.zoom = Math.max(0.6, ui.zoom / 1.35); drawPlan(); });
-  $('btn-fit').addEventListener('click', function () { ui.zoom = 1; ui.panX = 0; ui.panY = 0; drawPlan(); });
+  $('btn-zoom-in').addEventListener('click', function () { zoomAt(cw / 2, ch / 2, 1.35); drawPlan(); });
+  $('btn-zoom-out').addEventListener('click', function () { zoomAt(cw / 2, ch / 2, 1 / 1.35); drawPlan(); });
+  $('btn-fit').addEventListener('click', function () { fitView(); drawPlan(); });
 
   function setMode(m) {
+    return;
     ui.mode = m;
     $('btn-mode-furn').classList.toggle('on', m === 'furn');
     $('btn-mode-room').classList.toggle('on', m === 'room');
@@ -5464,7 +5695,7 @@
     if (wt) wt.hidden = (m !== 'wall');
     if (m !== 'furn') select(null);
     $('mode-hint').textContent = m === 'room'
-      ? 'اسحب اسم الأوضة أو أي مكان جواها لتحريكها — الأبواب والأعمدة بتتسحب في أي وضع'
+      ? 'اسحب اسم الأوضة لتحريكها'
       : (m === 'wall' ? 'اسحب بإيدك لرسم حيطة، أو اختار باب/شباك/عمود من الشريط اللي تحت'
         : 'اسحب العفش بإيدك. اضغط على الأوضة عشان تختارها.');
   }
@@ -5505,6 +5736,7 @@
     updateSelBar(); drawPlan(); save();
   });
   $('btn-dupe').addEventListener('click', duplicateItem);
+  if ($('btn-ghost-cancel')) $('btn-ghost-cancel').addEventListener('click', cancelGhost);
   function openAngle() {
     var it = selItem(); if (!it) return;
     var cur = Math.round(normDeg(it.rot));
