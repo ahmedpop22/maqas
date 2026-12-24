@@ -29,7 +29,9 @@
     { k: 'tech',    n: 'أجهزة' },
     { k: 'kids',    n: 'أطفال' },
     { k: 'outdoor', n: 'بلكونة' },
-    { k: 'studio',  n: 'استوديو' }
+    { k: 'studio',  n: 'استوديو' },
+    { k: 'entry',   n: 'مدخل' },
+    { k: 'laundry', n: 'غسيل ومخزن' }
   ];
 
   var LIB = [
@@ -234,6 +236,81 @@
     { k: 'rug_l',    n: 'سجادة كبيرة',        w: 240, h: 170, cat: 'soft', fam: 'rug', al: 'سجاد موكيت' },
     { k: 'out_chair',n: 'كرسي بلكونة',        w: 55,  h: 55,  cat: 'outdoor', fam: 'chair', style: 'plastic', al: 'كراسي خارجية' },
     { k: 'out_table',n: 'ترابيزة بلكونة',     w: 70,  h: 70,  cat: 'outdoor', fam: 'rtable', al: 'طاولة خارجية' },
+
+    /* ===== دفعة ٣: أشكال ومقاسات إضافية لكل نوع ===== */
+
+    /* سراير */
+    { k: 'bed_king220', n: 'سرير كينج كبير',  w: 200, h: 220, cat: 'bed', fam: 'bed', head: 'top', al: 'سراير كبيرة كينج' },
+    { k: 'bed_round',   n: 'سرير دائري',      w: 220, h: 220, cat: 'bed', fam: 'bedRound', al: 'سراير دايرة رومانسية' },
+    { k: 'bed_daybed',  n: 'سرير نهاري',      w: 90,  h: 190, cat: 'living', fam: 'bed', head: 'top', al: 'ديبد سرير' },
+
+    /* كنبات بأشكال L و U */
+    { k: 'sofa140',   n: 'كنبة مقعدين ١٤٠',  w: 140, h: 85,  cat: 'living', fam: 'sofa', seats: 2, al: 'صوفا' },
+    { k: 'sofa_l_r',  n: 'كنبة ركنة L يمين',  w: 280, h: 200, cat: 'living', fam: 'sofaL', leg: 'r', seats: 5, al: 'ركنة كورنر صوفا L' },
+    { k: 'sofa_l_l',  n: 'كنبة ركنة L شمال',  w: 280, h: 200, cat: 'living', fam: 'sofaL', leg: 'l', seats: 5, al: 'ركنة كورنر صوفا L' },
+    { k: 'sofa_u',    n: 'كنبة U كبيرة',      w: 300, h: 220, cat: 'living', fam: 'sofaU', seats: 6, al: 'صوفا يو ركنة' },
+    { k: 'chaise_long', n: 'شيزلونج طويل',    w: 85,  h: 170, cat: 'living', fam: 'sofa', seats: 1, al: 'شيز صوفا استرخاء' },
+
+    /* سفرة بأشكال دايرة وبيضاوية */
+    { k: 'd_round8',  n: 'سفرة دايرة ٨',      w: 160, h: 160, cat: 'dining', fam: 'dtableR', chairs: 8, al: 'ترابيزة دايرة طعام' },
+    { k: 'd_round10', n: 'سفرة دايرة ١٠',     w: 180, h: 180, cat: 'dining', fam: 'dtableR', chairs: 10, al: 'ترابيزة دايرة طعام' },
+    { k: 'd_oval6',   n: 'سفرة بيضاوية ٦',    w: 180, h: 110, cat: 'dining', fam: 'dtableO', chairs: 6, al: 'ترابيزة بيضاوية طعام' },
+    { k: 'd_oval8',   n: 'سفرة بيضاوية ٨',    w: 220, h: 120, cat: 'dining', fam: 'dtableO', chairs: 8, al: 'ترابيزة بيضاوية طعام' },
+    { k: 'd_tbl10',   n: 'سفرة ١٠ أفراد',     w: 260, h: 110, cat: 'dining', fam: 'dtable', chairs: 10, al: 'ترابيزة طعام كبيرة' },
+
+    /* مكاتب */
+    { k: 'desk90',    n: 'مكتب ٩٠',           w: 90,  h: 55,  cat: 'study', fam: 'desk', al: 'مكاتب صغيرة' },
+    { k: 'desk_l_r',  n: 'مكتب ركنة L يمين',  w: 160, h: 140, cat: 'study', fam: 'deskL', leg: 'r', al: 'مكتب كورنر ركنة' },
+    { k: 'desk_l_l',  n: 'مكتب ركنة L شمال',  w: 160, h: 140, cat: 'study', fam: 'deskL', leg: 'l', al: 'مكتب كورنر ركنة' },
+
+    /* وحدات تلفزيون */
+    { k: 'tv160',     n: 'تلفزيون ١٦٠',       w: 160, h: 42,  cat: 'living', fam: 'tv', al: 'تلفزيون شاشة وحدة' },
+    { k: 'tv_corner', n: 'تلفزيون ركنة',      w: 140, h: 140, cat: 'living', fam: 'tvC', al: 'تلفزيون كورنر ركنة' },
+
+    /* مطبخ L */
+    { k: 'k_l_240',   n: 'مطبخ L ٢٤٠',        w: 240, h: 180, cat: 'kitchen', fam: 'counterL', al: 'مطابخ كورنر' },
+    { k: 'k_l_300',   n: 'مطبخ L ٣٠٠',        w: 300, h: 200, cat: 'kitchen', fam: 'counterL', al: 'مطابخ كورنر' },
+    { k: 'k_run300',  n: 'مطبخ ممر ٣٠٠',      w: 300, h: 60,  cat: 'kitchen', fam: 'counter', al: 'مطابخ ممر' },
+
+    /* دواليب */
+    { k: 'ward_corner2', n: 'دولاب ركنة L',   w: 180, h: 180, cat: 'bed', fam: 'wardC', al: 'دواليب ركنة كورنر' },
+    { k: 'ward_slide200', n: 'دولاب سحاب ٢٠٠', w: 200, h: 62, cat: 'bed', fam: 'ward', doors: 2, al: 'دواليب سحاب خزانة' },
+
+    /* حمام */
+    { k: 'shower_corner',  n: 'دش ركنة ٩٠',   w: 90,  h: 90,  cat: 'bath', fam: 'showerC', al: 'شاور دش ركنة' },
+    { k: 'shower_corner100', n: 'دش ركنة ١٠٠', w: 100, h: 100, cat: 'bath', fam: 'showerC', al: 'شاور دش ركنة' },
+    { k: 'tub_corner', n: 'بانيو ركنة',       w: 140, h: 140, cat: 'bath', fam: 'bathC', al: 'حوض استحمام ركنة' },
+    { k: 'vanity_double', n: 'حوض دبل ١٢٠',   w: 120, h: 50,  cat: 'bath', fam: 'vanity2', al: 'مغسلة حوض دبل' },
+    { k: 'vanity_single', n: 'حوض ٧٠',        w: 70,  h: 48,  cat: 'bath', fam: 'basin', al: 'مغسلة حوض' },
+
+    /* مدخل */
+    { k: 'shoe_cab',  n: 'جزامة',             w: 100, h: 35,  cat: 'entry', fam: 'drawers', al: 'جزامة احذية مدخل' },
+    { k: 'console_entry', n: 'كونسول مدخل',   w: 120, h: 35,  cat: 'entry', fam: 'drawers', al: 'كونسول مدخل' },
+    { k: 'coat_rack', n: 'شماعة هدوم',        w: 90,  h: 30,  cat: 'entry', fam: 'shelf', al: 'شماعة مدخل' },
+    { k: 'entry_bench', n: 'بنش مدخل',        w: 110, h: 40,  cat: 'entry', fam: 'sofa', seats: 2, al: 'بنش مدخل' },
+    { k: 'mirror_tall', n: 'مرآة طويلة',      w: 60,  h: 10,  cat: 'entry', fam: 'art', al: 'مراية مدخل' },
+    { k: 'rug_entry', n: 'سجادة مدخل',        w: 120, h: 80,  cat: 'entry', fam: 'rug', al: 'سجاد مدخل' },
+
+    /* غسيل ومخزن */
+    { k: 'washer_dryer', n: 'غسالة ومجفف',    w: 120, h: 60,  cat: 'laundry', fam: 'washer', al: 'غسالات مجفف' },
+    { k: 'laundry_sink', n: 'حوض غسيل',       w: 60,  h: 60,  cat: 'laundry', fam: 'ksink', al: 'حوض غسيل' },
+    { k: 'storage_shelf', n: 'رف تخزين',      w: 120, h: 45,  cat: 'laundry', fam: 'shelf', al: 'رفوف مخزن تخزين' },
+    { k: 'freezer',   n: 'فريزر',             w: 70,  h: 70,  cat: 'laundry', fam: 'fridge', al: 'فريزر تجميد' },
+    { k: 'broom_cab', n: 'خزانة أدوات',       w: 60,  h: 40,  cat: 'laundry', fam: 'drawers', al: 'خزانة ادوات نظافة' },
+    { k: 'drying_rack', n: 'منشر هدوم',       w: 100, h: 45,  cat: 'laundry', fam: 'partition', al: 'منشر غسيل' },
+
+    /* رفوف وسلالم وأعمدة */
+    { k: 'bookcase_l', n: 'رفوف ركنة L',      w: 120, h: 120, cat: 'study', fam: 'shelfL', al: 'رف كتب ركنة' },
+    { k: 'stairs_l',  n: 'سلم L',             w: 200, h: 180, cat: 'decor', fam: 'stairsL', al: 'درج سلم دورين' },
+    { k: 'column_round', n: 'عمود دائري',     w: 40,  h: 40,  cat: 'decor', fam: 'colRound', al: 'عمود خرسانة' },
+    { k: 'bar_counter', n: 'بار',             w: 180, h: 60,  cat: 'living', fam: 'counter', al: 'بار مشروبات' },
+    { k: 'piano',     n: 'بيانو',             w: 150, h: 60,  cat: 'living', fam: 'piano', al: 'بيانو موسيقى' },
+
+    /* أطفال وخارجي */
+    { k: 'kid_play_rug', n: 'سجادة لعب',      w: 180, h: 140, cat: 'kids', fam: 'rug', al: 'سجاد لعب اطفال' },
+    { k: 'out_sofa',  n: 'كنبة بلكونة',       w: 150, h: 80,  cat: 'outdoor', fam: 'sofa', seats: 2, al: 'صوفا خارجية' },
+    { k: 'out_umbrella', n: 'شمسية',          w: 250, h: 250, cat: 'outdoor', fam: 'lamp', al: 'شمسية مظلة' },
+    { k: 'out_planter', n: 'حوض زرع',         w: 100, h: 50,  cat: 'outdoor', fam: 'plant', al: 'اصيص زرع' }
   ];
   var BY_KEY = {};
   LIB.forEach(function (f) { BY_KEY[f.k] = f; });
@@ -1447,6 +1524,29 @@
     if (edge === 2) return { x: x, y: y + h - t, w: w, h: t };
     return { x: x, y: y, w: t, h: h };
   }
+  /* إحداثيات داخل علبة القطعة من 0 لـ 1، بتحترم اتجاه القطعة (back)
+     عشان الشكل L يفضل صح لما القطعة تتلف 90/180/270. */
+  function uPt(x, y, w, h, back, u, v) {
+    if (back === 1) return { x: x + (1 - v) * w, y: y + u * h };
+    if (back === 2) return { x: x + (1 - u) * w, y: y + (1 - v) * h };
+    if (back === 3) return { x: x + v * w, y: y + (1 - u) * h };
+    return { x: x + u * w, y: y + v * h };
+  }
+  function uPoly(g, x, y, w, h, back, pts, close) {
+    g.beginPath();
+    for (var i = 0; i < pts.length; i++) {
+      var q = uPt(x, y, w, h, back, pts[i][0], pts[i][1]);
+      if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y);
+    }
+    if (close !== false) g.closePath();
+  }
+  function uRect(g, x, y, w, h, back, u0, v0, u1, v1) {
+    uPoly(g, x, y, w, h, back, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+  }
+  function uLine(g, x, y, w, h, back, u0, v0, u1, v1) {
+    var a = uPt(x, y, w, h, back, u0, v0), b = uPt(x, y, w, h, back, u1, v1);
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+  }
   function fitText(g, text, maxW, fs, weight) {
     var wt = weight || 600;
     if (maxW < 10) return { t: '', fs: fs };
@@ -1949,6 +2049,218 @@
       g.moveTo(x + w * .24, y + h * .62); g.lineTo(x + w * .76, y + h * .62);
       g.moveTo(x + w * .24, y + h * .78); g.lineTo(x + w * .76, y + h * .78);
       g.stroke();
+    } else if (fam === 'sofaL') {
+      var legL = (lib.leg === 'l');
+      var sPoly = legL
+        ? [[0, 0], [1, 0], [1, .55], [.38, .55], [.38, 1], [0, 1]]
+        : [[0, 0], [1, 0], [1, 1], [.62, 1], [.62, .55], [0, .55]];
+      uPoly(g, x, y, w, h, back, sPoly); g.fill(); g.stroke();
+      g.fillStyle = detail;
+      uRect(g, x, y, w, h, back, .02, .02, .98, .21); g.fill();
+      if (legL) { uRect(g, x, y, w, h, back, .79, .2, .98, .53); g.fill(); }
+      else { uRect(g, x, y, w, h, back, .02, .2, .21, .53); g.fill(); }
+      g.strokeStyle = dark; g.lineWidth = Math.max(.85, LW * .65);
+      uLine(g, x, y, w, h, back, .34, .22, .34, .53);
+      uLine(g, x, y, w, h, back, .66, .22, .66, .53);
+      uLine(g, x, y, w, h, back, legL ? .4 : .6, .56, legL ? .4 : .6, .97);
+      g.fillStyle = fill; g.strokeStyle = line;
+    } else if (fam === 'sofaU') {
+      uPoly(g, x, y, w, h, back, [[0, 0], [1, 0], [1, 1], [.72, 1], [.72, .42], [.28, .42], [.28, 1], [0, 1]]);
+      g.fill(); g.stroke();
+      g.fillStyle = detail;
+      uRect(g, x, y, w, h, back, .02, .02, .98, .2); g.fill();
+      uRect(g, x, y, w, h, back, .02, .2, .2, .97); g.fill();
+      uRect(g, x, y, w, h, back, .8, .2, .98, .97); g.fill();
+      g.strokeStyle = dark; g.lineWidth = Math.max(.85, LW * .65);
+      uLine(g, x, y, w, h, back, .28, .62, .72, .62);
+      g.fillStyle = fill; g.strokeStyle = line;
+    } else if (fam === 'dtableR') {
+      var Rr = Math.min(w, h) / 2, cR = x + w / 2, cRy = y + h / 2;
+      var nR = lib.chairs || 6;
+      var csR = Math.max(6, Math.min(45 * s, Math.min(w, h) * .24));
+      g.fillStyle = fill; g.strokeStyle = line; g.lineWidth = Math.max(1, LW * .8);
+      for (var ir = 0; ir < nR; ir++) {
+        var ar = (ir / nR) * Math.PI * 2 - Math.PI / 2;
+        var kx = cR + Math.cos(ar) * (Rr + csR * .62), ky = cRy + Math.sin(ar) * (Rr + csR * .62);
+        roundRect(g, kx - csR / 2, ky - csR / 2, csR, csR, 2); g.fill(); g.stroke();
+        g.fillStyle = dark;
+        var bk = uPt(kx - csR / 2, ky - csR / 2, csR, csR, 0, 0, 0);
+        g.fillRect(kx + Math.cos(ar) * csR * .3 - csR * .17, ky + Math.sin(ar) * csR * .3 - csR * .17, csR * .34, csR * .34);
+        g.fillStyle = fill;
+      }
+      ellipse(g, cR, cRy, Rr, Rr); g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
+      ellipse(g, cR, cRy, Rr * .84, Rr * .84); g.stroke();
+    } else if (fam === 'dtableO') {
+      var nO = lib.chairs || 6, perO = Math.ceil(nO / 2);
+      var csO = Math.max(6, Math.min(45 * s, Math.min(w, h) * .3));
+      g.fillStyle = fill; g.strokeStyle = line; g.lineWidth = Math.max(1, LW * .8);
+      for (var io = 0; io < perO; io++) {
+        var uo = (io + 1) / (perO + 1);
+        var cxo = x + w * uo, cwo = Math.min(csO, (w - csO) / perO);
+        roundRect(g, cxo - cwo / 2, y - csO - 3, cwo, csO, 2); g.fill(); g.stroke();
+        roundRect(g, cxo - cwo / 2, y + h + 3, cwo, csO, 2); g.fill(); g.stroke();
+        g.fillStyle = dark;
+        g.fillRect(cxo - cwo * .17, y - csO * .86, cwo * .34, csO * .22);
+        g.fillRect(cxo - cwo * .17, y + h + csO * .64, cwo * .34, csO * .22);
+        g.fillStyle = fill;
+      }
+      ellipse(g, x + w / 2, y + h / 2, w / 2, h / 2); g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
+      ellipse(g, x + w / 2, y + h / 2, w / 2 - Math.min(w, h) * .1, h / 2 - Math.min(w, h) * .1); g.stroke();
+    } else if (fam === 'deskL') {
+      var dLeg = (lib.leg === 'l');
+      uPoly(g, x, y, w, h, back, dLeg
+        ? [[0, 0], [1, 0], [1, 1], [.58, 1], [.58, .42], [0, .42]]
+        : [[0, 0], [1, 0], [1, .42], [.42, .42], [.42, 1], [0, 1]]);
+      g.fill(); g.stroke();
+      g.fillStyle = detail;
+      uRect(g, x, y, w, h, back, .02, .02, .98, .2); g.fill();
+      if (dLeg) { uRect(g, x, y, w, h, back, .8, .2, .98, .98); g.fill(); }
+      else { uRect(g, x, y, w, h, back, .02, .2, .2, .98); g.fill(); }
+      g.strokeStyle = dark; g.lineWidth = Math.max(.85, LW * .65);
+      uLine(g, x, y, w, h, back, .21, .21, .21, .41);
+      uLine(g, x, y, w, h, back, .79, .21, .79, .41);
+      var dcs = Math.max(9, Math.min(48 * s, Math.min(w, h) * .34));
+      g.fillStyle = fill; g.strokeStyle = line; g.lineWidth = Math.max(.9, LW * .75);
+      var dcx = x + w * (dLeg ? .76 : .24), dcy = y + h * .72;
+      roundRect(g, dcx - dcs / 2, dcy - dcs / 2, dcs, dcs, Math.min(4, dcs * .18));
+      g.fill(); g.stroke();
+      g.fillStyle = dark;
+      g.fillRect(dcx - dcs * .3, dcy + dcs * .34, dcs * .6, Math.max(2, dcs * .12));
+    } else if (fam === 'counterL') {
+      uPoly(g, x, y, w, h, back, [[0, 0], [1, 0], [1, .34], [.34, .34], [.34, 1], [0, 1]]);
+      g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
+      uPoly(g, x, y, w, h, back, [[.04, .04], [.96, .04], [.96, .3], [.3, .3], [.3, .96], [.04, .96]], false);
+      g.stroke();
+      var hb = uPt(x, y, w, h, back, .55, .1);
+      var hbr = Math.min(w, h) * .09;
+      ellipse(g, hb.x, hb.y, hbr, hbr * .7); g.stroke();
+      var hb2 = uPt(x, y, w, h, back, .72, .1);
+      ellipse(g, hb2.x, hb2.y, hbr, hbr * .7); g.stroke();
+      var br = uPt(x, y, w, h, back, .12, .55);
+      var brr = Math.min(w, h) * .07;
+      [[0, 0], [.14, 0], [0, .14], [.14, .14]].forEach(function (o2) {
+        var q2 = uPt(x, y, w, h, back, .12 + o2[0] * .6, .55 + o2[1] * .6);
+        ellipse(g, q2.x, q2.y, brr, brr); g.stroke();
+      });
+      g.fillStyle = dark;
+      ellipse(g, br.x, br.y, Math.max(1.2, brr * .3), Math.max(1.2, brr * .3)); g.fill();
+      g.fillStyle = fill;
+    } else if (fam === 'vanity2') {
+      roundRect(g, x, y, w, h, 3); g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = Math.max(1, LW * .8);
+      ellipse(g, x + w * .28, y + h * .56, w * .19, h * .28); g.stroke();
+      ellipse(g, x + w * .72, y + h * .56, w * .19, h * .28); g.stroke();
+      g.fillStyle = dark;
+      ellipse(g, x + w * .28, y + h * .16, Math.max(1.3, w * .02), Math.max(1.3, h * .04)); g.fill();
+      ellipse(g, x + w * .72, y + h * .16, Math.max(1.3, w * .02), Math.max(1.3, h * .04)); g.fill();
+    } else if (fam === 'showerC') {
+      var pA = uPt(x, y, w, h, back, 0, 0), pB = uPt(x, y, w, h, back, 1, 0),
+        pC = uPt(x, y, w, h, back, 1, .55), pD = uPt(x, y, w, h, back, .55, 1),
+        pE = uPt(x, y, w, h, back, 0, 1), pF = uPt(x, y, w, h, back, 1, 1);
+      g.beginPath();
+      g.moveTo(pA.x, pA.y); g.lineTo(pB.x, pB.y); g.lineTo(pC.x, pC.y);
+      g.quadraticCurveTo(pF.x, pF.y, pD.x, pD.y);
+      g.lineTo(pE.x, pE.y); g.closePath();
+      g.fill(); g.stroke();
+      g.setLineDash([4, 4]);
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
+      g.beginPath(); g.moveTo(pC.x, pC.y); g.quadraticCurveTo(pF.x, pF.y, pD.x, pD.y); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = dark;
+      var dr = uPt(x, y, w, h, back, .3, .3);
+      ellipse(g, dr.x, dr.y, Math.max(1.6, Math.min(w, h) * .05), Math.max(1.6, Math.min(w, h) * .05)); g.fill();
+    } else if (fam === 'bathC') {
+      var bA = uPt(x, y, w, h, back, 0, 0), bB = uPt(x, y, w, h, back, 1, 0),
+        bC = uPt(x, y, w, h, back, 1, .5), bD = uPt(x, y, w, h, back, .5, 1),
+        bE = uPt(x, y, w, h, back, 0, 1), bF = uPt(x, y, w, h, back, 1, 1);
+      g.beginPath();
+      g.moveTo(bA.x, bA.y); g.lineTo(bB.x, bB.y); g.lineTo(bC.x, bC.y);
+      g.quadraticCurveTo(bF.x, bF.y, bD.x, bD.y);
+      g.lineTo(bE.x, bE.y); g.closePath();
+      g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = Math.max(1, LW * .8);
+      var iA = uPt(x, y, w, h, back, .09, .09), iB = uPt(x, y, w, h, back, .91, .09),
+        iC = uPt(x, y, w, h, back, .91, .48), iD = uPt(x, y, w, h, back, .48, .91),
+        iE = uPt(x, y, w, h, back, .09, .91), iF = uPt(x, y, w, h, back, .91, .91);
+      g.beginPath();
+      g.moveTo(iA.x, iA.y); g.lineTo(iB.x, iB.y); g.lineTo(iC.x, iC.y);
+      g.quadraticCurveTo(iF.x, iF.y, iD.x, iD.y);
+      g.lineTo(iE.x, iE.y); g.closePath(); g.stroke();
+      g.fillStyle = dark;
+      var tdr = uPt(x, y, w, h, back, .84, .84);
+      ellipse(g, tdr.x, tdr.y, Math.max(1.6, w * .02), Math.max(1.6, w * .02)); g.fill();
+    } else if (fam === 'wardC') {
+      uPoly(g, x, y, w, h, back, [[0, 0], [1, 0], [1, .45], [.45, .45], [.45, 1], [0, 1]]);
+      g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
+      uLine(g, x, y, w, h, back, .5, .02, .5, .43);
+      uLine(g, x, y, w, h, back, .02, .5, .43, .5);
+      g.setLineDash([4, 3]);
+      uLine(g, x, y, w, h, back, .2, .05, .2, .4);
+      uLine(g, x, y, w, h, back, .05, .7, .4, .7);
+      g.setLineDash([]);
+    } else if (fam === 'tvC') {
+      uPoly(g, x, y, w, h, back, [[0, 0], [1, 0], [1, .3], [.3, 1], [0, 1]]);
+      g.fill(); g.stroke();
+      g.fillStyle = detail;
+      uRect(g, x, y, w, h, back, .1, .06, .9, .24); g.fill();
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
+      uLine(g, x, y, w, h, back, .3, .3, .06, .9);
+    } else if (fam === 'bedRound') {
+      ellipse(g, x + w / 2, y + h / 2, w / 2, h / 2); g.fill(); g.stroke();
+      g.fillStyle = detail;
+      ellipse(g, x + w / 2, y + h * .32, w * .3, h * .17); g.fill();
+      g.strokeStyle = dark; g.lineWidth = Math.max(.85, LW * .65);
+      ellipse(g, x + w / 2, y + h * .32, w * .3, h * .17); g.stroke();
+      g.beginPath();
+      g.arc(x + w / 2, y + h / 2, Math.min(w, h) * .46, Math.PI * 0.15, Math.PI * 0.85);
+      g.stroke();
+    } else if (fam === 'stairsL') {
+      uPoly(g, x, y, w, h, back, [[0, 0], [.5, 0], [.5, .55], [1, .55], [1, 1], [0, 1]]);
+      g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
+      var nSt = 6, si2;
+      for (si2 = 1; si2 < nSt; si2++) {
+        uLine(g, x, y, w, h, back, 0, si2 / nSt * .55, .5, si2 / nSt * .55);
+      }
+      for (si2 = 1; si2 < nSt; si2++) {
+        uLine(g, x, y, w, h, back, .5 + (1 - .5) * si2 / nSt, .55, .5 + (1 - .5) * si2 / nSt, 1);
+      }
+      uLine(g, x, y, w, h, back, .25, .95, .25, .05);
+      var sTip = uPt(x, y, w, h, back, .25, .05), sTip2 = uPt(x, y, w, h, back, .12, .18), sTip3 = uPt(x, y, w, h, back, .38, .18);
+      g.beginPath(); g.moveTo(sTip2.x, sTip2.y); g.lineTo(sTip.x, sTip.y); g.lineTo(sTip3.x, sTip3.y); g.stroke();
+    } else if (fam === 'shelfL') {
+      uPoly(g, x, y, w, h, back, [[0, 0], [1, 0], [1, .3], [.3, .3], [.3, 1], [0, 1]]);
+      g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
+      var sl;
+      for (sl = 1; sl <= 2; sl++) {
+        uLine(g, x, y, w, h, back, 0, sl * .1, .3, sl * .1);
+        uLine(g, x, y, w, h, back, sl * .1, .3, sl * .1, 1);
+      }
+    } else if (fam === 'colRound') {
+      ellipse(g, x + w / 2, y + h / 2, w / 2, h / 2); g.fill(); g.stroke();
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .72);
+      ellipse(g, x + w / 2, y + h / 2, w * .3, h * .3); g.stroke();
+    } else if (fam === 'piano') {
+      roundRect(g, x, y, w, h, 3); g.fill(); g.stroke();
+      g.fillStyle = detail;
+      var kb = edgeBox(x + 2, y + 2, w - 4, h - 4, (back + 2) % 4, Math.max(6, Math.min(w, h) * .3));
+      g.fillRect(kb.x, kb.y, kb.w, kb.h);
+      g.strokeStyle = dark; g.lineWidth = Math.max(.9, LW * .6);
+      var keys = 10, kk;
+      for (kk = 1; kk < keys; kk++) {
+        if (kb.w > kb.h) {
+          var kx2 = kb.x + kb.w * kk / keys;
+          g.beginPath(); g.moveTo(kx2, kb.y); g.lineTo(kx2, kb.y + kb.h); g.stroke();
+        } else {
+          var ky2 = kb.y + kb.h * kk / keys;
+          g.beginPath(); g.moveTo(kb.x, ky2); g.lineTo(kb.x + kb.w, ky2); g.stroke();
+        }
+      }
     } else {
       roundRect(g, x, y, w, h, 3); g.fill(); g.stroke();
     }
@@ -3683,6 +3995,9 @@
     if (/مطبخ/.test(name)) return 'kitchen';
     if (/سفرة/.test(name)) return 'dining';
     if (/مكتب|دراس/.test(name)) return 'study';
+    if (/مدخل|انترية|انتريه/.test(name)) return 'entry';
+    if (/غسيل|مخزن|مخزن|خدم/.test(name)) return 'laundry';
+    if (/بلكونة|تراس|حديقة|جاردن/.test(name)) return 'outdoor';
     return 'living';
   }
   function targetRoom() {
