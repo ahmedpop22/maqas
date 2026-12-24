@@ -54,6 +54,32 @@
       return user;
     });
   }
+  /* الدخول بجوجل: نفس الجلسة ونفس الحساب، بس من غير باسورد */
+  function providerOn(name) {
+    if (!enabled()) return Promise.resolve(false);
+    return fetch(URL + '/auth/v1/settings', { headers: { apikey: KEY } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { return !!(j && j.external && j.external[name]); })
+      .catch(function () { return false; });
+  }
+  function signInWithGoogle(redirectTo) {
+    if (!ready || !client) return Promise.reject(new Error('not ready'));
+    var to = redirectTo || (location.origin + location.pathname);
+    return client.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: to, queryParams: { prompt: 'select_account' } }
+    }).then(function (r) {
+      if (r.error) throw r.error;
+      return r.data;
+    });
+  }
+  /* لو رجع من جوجل بخطأ، بنقراه من العنوان */
+  function oauthError() {
+    var h = (location.hash || '') + '&' + (location.search || '');
+    if (!/error=/.test(h)) return '';
+    var m = h.match(/error_description=([^&]*)/) || h.match(/error=([^&]*)/);
+    return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : 'oauth';
+  }
   function signOut() {
     return client.auth.signOut().then(function () { user = null; });
   }
@@ -121,6 +147,7 @@
     enabled: enabled, init: init, user: currentUser, signUp: signUp, signIn: signIn, signOut: signOut,
     access: access, profile: profile, ensureProfile: ensureProfile,
     listProjects: listProjects, saveProject: saveProject, deleteProject: deleteProject,
-    redeemCode: redeemCode, track: track, createShare: createShare, getShare: getShare
+    redeemCode: redeemCode, track: track, createShare: createShare, getShare: getShare,
+    providerOn: providerOn, signInWithGoogle: signInWithGoogle, oauthError: oauthError
   };
 })();

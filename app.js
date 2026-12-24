@@ -1124,11 +1124,43 @@
   function acctUsed() { return acct.on ? acct.used : metaStore().used; }
   function acctPro() { return acct.on ? (acct.plan === 'pro' || acct.plan === 'paid') : (metaStore().plan === 'pro'); }
 
+  var googleOn = null;
   function openLogin() {
     if (!cloudReady()) { toast('الحساب مش متفعل على النسخة دي'); return; }
     $('auth-error').hidden = true;
     $('login-backdrop').hidden = false;
     $('login-sheet').hidden = false;
+    checkGoogle();
+  }
+  /* بنسأل Supabase مرة واحدة لو مزوّد جوجل مفعّل، ونظبط الزرار على كده */
+  function checkGoogle() {
+    var btn = $('btn-auth-google'), note = $('auth-google-note');
+    if (!btn || !cloudReady()) return;
+    if (googleOn === null) {
+      btn.disabled = true;
+      window.Cloud.providerOn('google').then(function (on) {
+        googleOn = !!on;
+        applyGoogleState();
+      }).catch(function () { googleOn = false; applyGoogleState(); });
+    } else {
+      applyGoogleState();
+    }
+  }
+  function applyGoogleState() {
+    var btn = $('btn-auth-google'), note = $('auth-google-note');
+    if (!btn) return;
+    btn.disabled = !googleOn;
+    if (note) note.hidden = !!googleOn;
+  }
+  function doGoogle() {
+    if (!cloudReady()) return;
+    $('auth-error').hidden = true;
+    var btn = $('btn-auth-google');
+    if (btn) btn.disabled = true;
+    window.Cloud.signInWithGoogle().catch(function (e) {
+      if (btn) btn.disabled = false;
+      authErr('الدخول بجوجل مش متاح دلوقتي — جرّب الإيميل تحت');
+    });
   }
   function closeLogin() {
     $('login-backdrop').hidden = true;
@@ -5786,6 +5818,7 @@
   $('btn-new-project').addEventListener('click', newProject);
   $('btn-login').addEventListener('click', function () { doAuth('in'); });
   $('btn-signup').addEventListener('click', function () { doAuth('up'); });
+  $('btn-auth-google').addEventListener('click', doGoogle);
   $('btn-skip-login').addEventListener('click', function () {
     try { localStorage.setItem('ahmod.nologin', '1'); } catch (e) {}
     closeLogin();
@@ -6052,6 +6085,16 @@
     return;
   }
   bootProjects();
+  var oerr = (window.Cloud && window.Cloud.oauthError) ? window.Cloud.oauthError() : '';
+  if (oerr) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    setTimeout(function () {
+      openLogin();
+      authErr(/not enabled|Unsupported provider|provider is not enabled/i.test(oerr)
+        ? 'الدخول بجوجل لسه مش مفعّل — استخدم الإيميل تحت دلوقتي'
+        : 'مش عارف أدخّلك بجوجل — جرّب تاني');
+    }, 700);
+  }
   bootCloud();
   trackVisit();
   if (copySlug) setTimeout(function () { importShared(copySlug); }, 400);
