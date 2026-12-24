@@ -4668,11 +4668,11 @@
       var cw = (PP.w - 140 - 22) / 2;
       var chh = 132;
       var y0 = 288;
-      var col = 0, row = 0;
+      var idx = 0;
       chunk.forEach(function (r) {
-        var c = Math.floor((col * perCol + row) / perCol);
-        var ri = (col * perCol + row) % perCol;
-        col++;
+        var c = Math.floor(idx / perCol);
+        var ri = idx % perCol;
+        idx++;
         var x = c === 0 ? PP.w - 70 - cw : 70;
         var y = y0 + ri * (chh + 14);
         if (r.t === 'f') {
