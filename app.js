@@ -2601,7 +2601,7 @@
       ctx.fillText('ابدأ بأول أوضة', cw / 2, by + bh / 2 - 16);
       ctx.font = '400 13px "Segoe UI",Tahoma,system-ui,sans-serif';
       ctx.fillStyle = '#a5a294';
-      ctx.fillText('اضغط «+ أوضة» واكتب الطول والعرض بالمتر', cw / 2, by + bh / 2 + 12);
+      ctx.fillText('اضغط «+ إضافة» واختار أوضة أو باب أو عفش', cw / 2, by + bh / 2 + 12);
       return;
     }
 
@@ -4387,7 +4387,7 @@
     ui.mode = 'furn';
     select({ type: 'room', id: nr.id });
     save(); drawPlan();
-    toast('الأوضة اتضافت — تقدر تسحبها من وضع «أوض»');
+    toast('الأوضة اتضافت — اسحب اسمها في أي وقت لتحريكها');
   }
   function placeRoom(r) {
     if (!state.rooms.length) { r.x = 0; r.y = 0; return; }
@@ -5901,6 +5901,6 @@
   renderFloors();
   resizeCanvas();
   drawPlan();
-  if (!state.rooms.length) setTimeout(function () { toast('ابدأ: اضغط «+ أوضة» واكتب مقاسها بالمتر'); }, 700);
+  if (!state.rooms.length) setTimeout(function () { toast('ابدأ: اضغط «+ إضافة» واختار أوضة من المكتبة'); }, 700);
 
 })();
