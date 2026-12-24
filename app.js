@@ -2566,7 +2566,9 @@
   }
 
   function drawPlan() {
-    fitView();
+    if (gesture && gesture.v0) view = gesture.v0; else fitView();
+    tagBoxes = {};
+
     autoOpenings();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
@@ -2673,37 +2675,126 @@
 
     // 6) مقاس الشقة كله
     drawFlatDims();
+    if (qs && qs.get('dbg') === '1') {
+      window.__view = { s: view.s, ox: view.ox, oy: view.oy, panX: ui.panX, panY: ui.panY, cw: cw, ch: ch,
+        mode: ui.mode, g: gesture && gesture.type, tags: tagBoxes, sel: ui.sel,
+        opens: opensArr().map(function (o) {
+          var w = wallById(o.wallId); if (!w) return null;
+          var an = Math.atan2(w.y2 - w.y1, w.x2 - w.x1);
+          return { id: o.id, wallId: o.wallId, pos: o.pos, sx: toScreenX(w.x1 + Math.cos(an) * o.pos), sy: toScreenY(w.y1 + Math.sin(an) * o.pos) };
+        }).filter(Boolean),
+        cols: colsArr().map(function (c) { return { id: c.id, sx: toScreenX(c.x), sy: toScreenY(c.y) }; }) };
+    }
   }
 
   function tagWorldY(r) {
     var cands = [r.h - 34, r.h * .5, 34, r.h * .72, r.h * .28];
+    var ops = opensArr();
     for (var i = 0; i < cands.length; i++) {
       var cy = cands[i];
       var clash = (r.items || []).some(function (it) {
         if (isRug(it)) return false;
         return it.y < cy + 16 && it.y + it.h > cy - 16;
       });
+      if (!clash) {
+        clash = ops.some(function (o) {
+          var w = wallById(o.wallId);
+          if (!w) return false;
+          var ang = Math.atan2(w.y2 - w.y1, w.x2 - w.x1);
+          var ox = w.x1 + Math.cos(ang) * o.pos, oy = w.y1 + Math.sin(ang) * o.pos;
+          return Math.abs(oy - (r.y + cy)) < 60 && ox > r.x - 30 && ox < r.x + r.w + 30;
+        });
+      }
       if (!clash) return cy;
     }
     return r.h - 34;
   }
+  var tagBoxes = {};
   function drawRoomTag(r) {
     var X = toScreenX(r.x), Y = toScreenY(r.y), W = r.w * view.s, H = r.h * view.s;
     if (W < 44 || H < 24) return;
     var fs = Math.max(8.5, Math.min(15, W / 11));
+    var label = r.name + ' · ' + fmt(r.w / 100) + '×' + fmt(r.h / 100) + ' م';
+    ctx.font = '700 ' + fs + 'px "Segoe UI",Tahoma,system-ui,sans-serif';
+    var ft = fitText(ctx, label, Math.max(60, W - 6), fs, 700);
+    var cy = toScreenY(r.y + tagWorldY(r));
+    var tw = ctx.measureText(ft.t).width;
+    var gripW = Math.max(10, ft.fs * .85);
+    var ph = Math.max(19, ft.fs * 2.1);
+    var pw = Math.min(Math.max(46, W + 40), tw + gripW + 22);
+    var px = X + W / 2 - pw / 2, py = cy - ph / 2;
+    tagBoxes[r.id] = { x: px, y: py, w: pw, h: ph };
+    ctx.save();
+    roundRect(ctx, px, py, pw, ph, ph / 2);
+    ctx.fillStyle = 'rgba(255,255,255,.95)';
+    ctx.fill();
+    ctx.strokeStyle = '#d7d3c6';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#b0aa9a';
+    var gx = px + pw - gripW - 3, gy = cy;
+    for (var i = 0; i < 3; i++) {
+      for (var j = 0; j < 2; j++) {
+        ctx.beginPath();
+        ctx.arc(gx + j * (gripW / 2), gy - ph * .19 + i * (ph * .19), Math.max(.9, ph * .055), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     ctx.direction = 'rtl';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    var label = r.name + ' · ' + fmt(r.w / 100) + '×' + fmt(r.h / 100) + ' م';
-    var ft = fitText(ctx, label, W - 14, fs, 700);
-    var cy = toScreenY(r.y + tagWorldY(r));
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(255,255,255,.92)';
-    ctx.lineWidth = 3;
+    ctx.fillStyle = '#8d8a7e';
     ctx.font = '700 ' + ft.fs + 'px "Segoe UI",Tahoma,system-ui,sans-serif';
-    ctx.strokeText(ft.t, X + W / 2, cy);
-    ctx.fillStyle = '#a3a094';
-    ctx.fillText(ft.t, X + W / 2, cy);
+    ctx.fillText(ft.t, px + (pw - gripW - 6) / 2 + 1, cy);
+    ctx.restore();
+  }
+  function tagHit(px, py) {
+    for (var i = state.rooms.length - 1; i >= 0; i--) {
+      var b = tagBoxes[state.rooms[i].id];
+      if (b && px >= b.x - 5 && px <= b.x + b.w + 5 && py >= b.y - 5 && py <= b.y + b.h + 5) return state.rooms[i];
+    }
+    return null;
+  }
+  function roomAttach(r) {
+    var tol = 16;
+    function onEdge(x, y) {
+      var nearV = (Math.abs(x - r.x) <= tol || Math.abs(x - (r.x + r.w)) <= tol) && y >= r.y - tol && y <= r.y + r.h + tol;
+      var nearH = (Math.abs(y - r.y) <= tol || Math.abs(y - (r.y + r.h)) <= tol) && x >= r.x - tol && x <= r.x + r.w + tol;
+      return nearV || nearH;
+    }
+    var ws = wallsArr().filter(function (w) { return onEdge(w.x1, w.y1) && onEdge(w.x2, w.y2); });
+    var cs = colsArr().filter(function (c) {
+      return c.x >= r.x - tol && c.x <= r.x + r.w + tol && c.y >= r.y - tol && c.y <= r.y + r.h + tol;
+    });
+    return {
+      walls: ws.map(function (w) { return { id: w.id, x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 }; }),
+      cols: cs.map(function (c) { return { id: c.id, x: c.x, y: c.y }; })
+    };
+  }
+  function applyAttached(att, dx, dy) {
+    if (!att) return;
+    (att.walls || []).forEach(function (o) {
+      var w = wallById(o.id);
+      if (!w) return;
+      w.x1 = o.x1 + dx; w.y1 = o.y1 + dy; w.x2 = o.x2 + dx; w.y2 = o.y2 + dy;
+    });
+    (att.cols || []).forEach(function (o) {
+      var c = null;
+      colsArr().forEach(function (k) { if (k.id === o.id) c = k; });
+      if (c) { c.x = o.x + dx; c.y = o.y + dy; }
+    });
+  }
+  function moveOpening(op, wx, wy) {
+    var w = hitWall(wx, wy, 60);
+    if (!w) return false;
+    var pr = ptSeg(wx, wy, w.x1, w.y1, w.x2, w.y2);
+    var L = wallLen(w);
+    var step = snapOn ? 10 : 5;
+    var pos = Math.round(pr.t * L / step) * step;
+    pos = Math.max(op.w / 2, Math.min(L - op.w / 2, pos));
+    op.wallId = w.id;
+    op.pos = pos;
+    return true;
   }
 
 
@@ -2791,12 +2882,37 @@
 
     var wx = toWorldX(p.x), wy = toWorldY(p.y);
 
+    // مقبض اسم الأوضة: اسحب الأوضة من هنا في أي وضع
+    var tg = tagHit(p.x, p.y);
+    if (tg) {
+      select({ type: 'room', id: tg.id });
+      pushHistory();
+      gesture = { type: 'dragRoom', room: tg, dx: wx - tg.x, dy: wy - tg.y, moved: false, sx: p.x, sy: p.y,
+        ox: tg.x, oy: tg.y, attached: roomAttach(tg), v0: { s: view.s, ox: view.ox, oy: view.oy } };
+      return;
+    }
+
+    // أبواب وشبابيك وأعمدة: بتتسحب في أي وضع
+    var eop = hitOpening(wx, wy);
+    if (eop) {
+      pushHistory();
+      gesture = { type: 'dragOpening', op: eop, moved: false, sx: p.x, sy: p.y, v0: { s: view.s, ox: view.ox, oy: view.oy } };
+      return;
+    }
+    var ecol = hitCol(wx, wy);
+    if (ecol) {
+      pushHistory();
+      gesture = { type: 'dragColumn', col: ecol, moved: false, sx: p.x, sy: p.y, v0: { s: view.s, ox: view.ox, oy: view.oy } };
+      return;
+    }
+
     if (ui.mode === 'room') {
       var rr = hitRoom(wx, wy);
       if (rr) {
         select({ type: 'room', id: rr.id });
         pushHistory();
-        gesture = { type: 'dragRoom', room: rr, dx: wx - rr.x, dy: wy - rr.y, moved: false, sx: p.x, sy: p.y };
+        gesture = { type: 'dragRoom', room: rr, dx: wx - rr.x, dy: wy - rr.y, moved: false, sx: p.x, sy: p.y,
+          ox: rr.x, oy: rr.y, attached: roomAttach(rr), v0: { s: view.s, ox: view.ox, oy: view.oy } };
       } else {
         gesture = { type: 'pan', x: p.x, y: p.y, moved: false };
       }
@@ -2805,7 +2921,7 @@
 
     if (ui.mode === 'wall') {
       if (!state.rooms.length) { toast('ابدأ بأول أوضة الأول'); return; }
-      wallToolDown(wx, wy);
+      wallToolDown(wx, wy, p);
       return;
     }
 
@@ -2813,7 +2929,7 @@
     if (hit) {
       select({ type: 'item', id: hit.item.id, roomId: hit.room.id });
       pushHistory();
-      gesture = { type: 'dragItem', room: hit.room, item: hit.item, dx: wx - (hit.room.x + hit.item.x), dy: wy - (hit.room.y + hit.item.y), moved: false, sx: p.x, sy: p.y };
+      gesture = { type: 'dragItem', v0: { s: view.s, ox: view.ox, oy: view.oy }, room: hit.room, item: hit.item, dx: wx - (hit.room.x + hit.item.x), dy: wy - (hit.room.y + hit.item.y), moved: false, sx: p.x, sy: p.y };
       return;
     }
     var r2 = hitRoom(wx, wy);
@@ -2859,6 +2975,20 @@
       rm.x = toWorldX(p.x) - gesture.dx;
       rm.y = toWorldY(p.y) - gesture.dy;
       snapRoom(rm);
+      applyAttached(gesture.attached, rm.x - gesture.ox, rm.y - gesture.oy);
+      drawPlan();
+    } else if (gesture.type === 'dragOpening') {
+      if (!gesture.moved && Math.hypot(p.x - gesture.sx, p.y - gesture.sy) < 4) return;
+      gesture.moved = true;
+      moveOpening(gesture.op, toWorldX(p.x), toWorldY(p.y));
+      drawPlan();
+    } else if (gesture.type === 'dragColumn') {
+      if (!gesture.moved && Math.hypot(p.x - gesture.sx, p.y - gesture.sy) < 4) return;
+      gesture.moved = true;
+      var gc = gesture.col;
+      var stepC = snapOn ? 10 : 5;
+      gc.x = Math.round(toWorldX(p.x) / stepC) * stepC;
+      gc.y = Math.round(toWorldY(p.y) / stepC) * stepC;
       drawPlan();
     } else if (gesture.type === 'drawWall') {
       var wx2 = toWorldX(p.x), wy2 = toWorldY(p.y);
@@ -2896,9 +3026,24 @@
         openStDialog('wall', { x1: gw.x0, y1: gw.y0, x2: gw.x1, y2: gw.y1, t: ST_T });
         return;
       }
+      if (gesture && (gesture.type === 'dragOpening' || gesture.type === 'dragColumn')) {
+        var gg = gesture;
+        gesture = null;
+        if (gg.moved) {
+          save();
+          drawPlan();
+          toast(gg.type === 'dragOpening' ? 'الفتحة اتحركت' : 'العمود اتحرك');
+        } else if (gg.type === 'dragOpening') {
+          openStDialog(gg.op.kind, gg.op);
+        } else {
+          openStDialog('column', gg.col);
+        }
+        return;
+      }
       if (gesture && (gesture.type === 'dragItem' || gesture.type === 'dragRoom') && gesture.moved) {
         if (gesture.type === 'dragItem' && snapChairToTable(gesture.item, gesture.room)) drawPlan();
         save();
+        drawPlan();
       }
       if (gesture && gesture.type === 'pan' && !gesture.moved) handleDoubleTap({ x: gesture.x, y: gesture.y });
       gesture = null;
@@ -4743,7 +4888,8 @@
     save(); drawPlan();
     toast('اتمسح');
   }
-  function wallToolDown(wx, wy) {
+  function wallToolDown(wx, wy, p) {
+    p = p || { x: 0, y: 0 };
     var t = ui.wallTool || 'wall';
     if (t === 'wall') {
       var hw = hitWall(wx, wy);
@@ -5279,7 +5425,7 @@
     if (wt) wt.hidden = (m !== 'wall');
     if (m !== 'furn') select(null);
     $('mode-hint').textContent = m === 'room'
-      ? 'اسحب الأوضة من أي مكان جواها لتحريكها'
+      ? 'اسحب اسم الأوضة أو أي مكان جواها لتحريكها — الأبواب والأعمدة بتتسحب في أي وضع'
       : (m === 'wall' ? 'اسحب بإيدك لرسم حيطة، أو اختار باب/شباك/عمود من الشريط اللي تحت'
         : 'اسحب العفش بإيدك. اضغط على الأوضة عشان تختارها.');
   }
