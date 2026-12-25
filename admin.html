@@ -6,7 +6,25 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f6f4a">
-<title>ahmod — أكواد الاشتراك</title>
+<title>ahmod — إدارة</title>
+<meta name="ahmod-build" content="20261225-121837">
+<script>
+window.__BUILD__ = '20261225-121837';
+(function () {
+  try {
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.build || j.build === window.__BUILD__) return;
+        var u = new URL(location.href);
+        if (u.searchParams.get('v') === j.build) return;
+        u.searchParams.set('v', j.build);
+        location.replace(u.toString());
+      })
+      .catch(function () {});
+  } catch (e) {}
+})();
+</script>
 <style>
   :root{--green:#1f6f4a;--green2:#459937;--ink:#20241f;--muted:#6b6f68;--line:#e3e0d8;--bg:#f7f5f0;--card:#fff}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -57,7 +75,7 @@
 <body>
 <header>
   <div>
-    <div class="t">أكواد الاشتراك</div>
+    <div class="t">إدارة ahmod</div>
     <div class="s">ahmod — صفحة خاصة</div>
   </div>
   <button id="btn-out" class="btn-ghost" style="padding:8px 12px;font-size:13px" hidden>خروج</button>
@@ -103,7 +121,7 @@
 </main>
 <div class="toast" id="toast"></div>
 
-<script src="config.js"></script>
+<script src="config.js?v=20261225-121837"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 (function () {
