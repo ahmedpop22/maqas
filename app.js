@@ -1397,7 +1397,7 @@
   /* ---------------- قايمة المزيد + التواصل ---------------- */
   var CONTACT_PHONE = '01014521807';
   var CONTACT_WA = '201014521807';
-  var PAY_NUMBER = '201014521807';   // رقم التحويل (فودافون كاش / إنستاباي) — بيظهر لوحده في شاشة الاشتراك
+  var PAY_NUMBER = '';   // فاضي بقرار أحمد — الاشتراك بيتم على واتساب بس، مفيش رقم دفع في الشاشة
 
   function openMore() {
     var ad = $('btn-admin');
@@ -1523,11 +1523,6 @@
   }
 
   function prepPayBlock() {
-    var row = $('pay-num-row'), num = $('pay-number');
-    if (row && num) {
-      if (PAY_NUMBER) { num.textContent = PAY_NUMBER; row.hidden = false; }
-      else { row.hidden = true; }
-    }
     var wa = $('btn-pay-wa');
     if (wa) {
       var msg = 'عايز أشترك في ahmod — خطة الشهر بـ٣٠٠ جنيه.';
@@ -5865,7 +5860,6 @@
   $('admin-backdrop').addEventListener('click', closeAdmin);
   $('contact-backdrop').addEventListener('click', closeContact);
   $('btn-copy-num').addEventListener('click', copyPhone);
-  $('btn-copy-pay').addEventListener('click', function () { if (PAY_NUMBER) copyText(PAY_NUMBER, 'اتنسخ رقم الدفع: ' + PAY_NUMBER); });
   $('btn-pay-ok').addEventListener('click', closePay);
   $('btn-pay-login').addEventListener('click', function () { closePay(); openLogin(); });
   $('pay-backdrop').addEventListener('click', closePay);
