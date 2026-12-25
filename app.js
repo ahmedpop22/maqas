@@ -560,7 +560,7 @@
       nb.textContent = 'الرسم بإيدك مجاني وبلا حد — الـ PDF مع الاشتراك';
       note.appendChild(nb);
       var sp = document.createElement('span');
-      sp.textContent = ' · التوليد التلقائي بكود';
+      sp.textContent = ' · التوليد التلقائي مع الاشتراك';
       note.appendChild(sp);
     }
     var box = $('proj-list');
@@ -623,8 +623,6 @@
         acc.appendChild(li);
       }
     }
-    var oc = $('btn-open-code');
-    if (oc) oc.hidden = !cloudReady();
     var price = $('plan-price');
     price.textContent = acctPro()
       ? (acct.on ? 'اشتراكك مفعّل على حسابك — توليد تلقائي و PDF نضيف.' : 'الاشتراك شغال على الجهاز ده.')
@@ -1118,7 +1116,7 @@
   }
 
   /* ---------------- الحساب على النت ---------------- */
-  var acct = { on: false, email: '', used: 0, plan: 'free' };
+  var acct = { on: false, email: '', used: 0, plan: 'free', admin: false };
 
   function cloudReady() { return !!(window.Cloud && window.Cloud.enabled && window.Cloud.enabled()); }
   function acctUsed() { return acct.on ? acct.used : metaStore().used; }
@@ -1185,16 +1183,12 @@
       return window.Cloud.ensureProfile().then(function (pr) {
         acct.used = (pr && typeof pr.used === 'number') ? pr.used : 0;
         acct.plan = (pr && pr.plan) || 'free';
+        acct.admin = !!(pr && pr.admin);
         return cloudPull();
       }).then(function () {
         closeLogin();
         renderProjects();
         toast('أهلاً ' + acct.email);
-        if (pendingPayCode) {
-          var pc = pendingPayCode;
-          pendingPayCode = '';
-          setTimeout(function () { showPay(); var pi = $('pay-code-input'); if (pi) pi.value = pc; activatePayCode(); }, 400);
-        }
       });
     }).catch(function (e) {
       authErr(authMsg(e));
@@ -1370,60 +1364,21 @@
       window.Cloud.ensureProfile().then(function (pr) {
         acct.used = (pr && typeof pr.used === 'number') ? pr.used : 0;
         acct.plan = (pr && pr.plan) || 'free';
+        acct.admin = !!(pr && pr.admin);
         return cloudPull();
       }).then(function () { renderProjects(); }).catch(function () {});
     }).catch(function () {});
-  }
-  function openCode() {
-    $('code-error').hidden = true;
-    $('code-input').value = '';
-    $('code-backdrop').hidden = false;
-    $('code-sheet').hidden = false;
-    setTimeout(function () { try { $('code-input').focus(); } catch (e) {} }, 120);
-  }
-  function closeCode() {
-    $('code-backdrop').hidden = true;
-    $('code-sheet').hidden = true;
-  }
-  function codeErr(msg) {
-    var e = $('code-error');
-    e.textContent = msg;
-    e.hidden = false;
-  }
-  function applyCode() {
-    var code = ($('code-input').value || '').trim().toUpperCase();
-    if (!acct.on) { codeErr('سجّل دخول الأول عشان الكود يتحفظ على حسابك'); return; }
-    if (!window.Cloud || !window.Cloud.redeemCode) { codeErr('الحساب مش متفعل على النسخة دي'); return; }
-    if (code.replace(/[^A-Z0-9]/g, '').length < 6) { codeErr('اكتب الكود كامل زي ما هو مكتوب'); return; }
-    $('code-error').hidden = true;
-    $('btn-code-apply').disabled = true;
-    window.Cloud.redeemCode(code).then(function (r) {
-      $('btn-code-apply').disabled = false;
-      if (r && r.ok) {
-        acct.plan = 'paid';
-        closeCode();
-        closePay();
-        renderProjects();
-        toast('تم تفعيل الكود — التوليد التلقائي و PDF نضيف اتفعّلوا');
-        return;
-      }
-      var reason = (r && r.reason) || '';
-      if (reason === 'used') codeErr('الكود ده مستخدم قبل كده');
-      else if (reason === 'not_found') codeErr('الكود غلط — راجع الحروف والأرقام');
-      else if (reason === 'auth') codeErr('سجّل دخول الأول عشان الكود يتحفظ على حسابك');
-      else codeErr('مش عارف أفعّل الكود دلوقتي — جرّب تاني');
-    }).catch(function () {
-      $('btn-code-apply').disabled = false;
-      codeErr('مفيش اتصال بالسيرفر — جرّب تاني');
-    });
   }
   /* ---------------- قايمة المزيد + التواصل ---------------- */
   var CONTACT_PHONE = '01014521807';
   var CONTACT_WA = '201014521807';
   var PAY_NUMBER = '';   // ← حط رقم الدفع هنا لما يبقى موجود (فودافون كاش أو إنستاباي) وهيظهر لوحده في شاشة الاشتراك
-  var PAY_MSG = 'أنا بستخدم ahmod وعايز أشترك — استفسار عن الاشتراك';
 
-  function openMore() { $('more-backdrop').hidden = false; $('more-sheet').hidden = false; }
+  function openMore() {
+    var ad = $('btn-admin');
+    if (ad) ad.hidden = !(acct.on && acct.admin);
+    $('more-backdrop').hidden = false; $('more-sheet').hidden = false;
+  }
   function closeMore() { $('more-backdrop').hidden = true; $('more-sheet').hidden = true; }
   function openContact() {
     var wa = $('btn-wa');
@@ -1432,6 +1387,84 @@
     $('contact-sheet').hidden = false;
   }
   function closeContact() { $('contact-backdrop').hidden = true; $('contact-sheet').hidden = true; }
+  /* ---------------- شاشة الإدارة (للأدمن بس) ---------------- */
+  function fmtDate(v) {
+    if (!v) return '';
+    try {
+      var d = new Date(v);
+      if (isNaN(d.getTime())) return '';
+      var p = function (n) { return (n < 10 ? '0' : '') + n; };
+      return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear();
+    } catch (e) { return ''; }
+  }
+  function openAdmin() {
+    if (!(acct.on && acct.admin)) { toast('الشاشة دي للأدمن بس'); return; }
+    closeMore();
+    $('admin-backdrop').hidden = false;
+    $('admin-sheet').hidden = false;
+    renderAdmin();
+  }
+  function closeAdmin() { $('admin-backdrop').hidden = true; $('admin-sheet').hidden = true; }
+  function renderAdmin() {
+    var box = $('admin-list');
+    if (!box) return;
+    box.innerHTML = '<div class="lib-empty">بيحمّل الحسابات…</div>';
+    if (!window.Cloud || !window.Cloud.adminUsers) { box.innerHTML = '<div class="lib-empty">مفيش اتصال بالسيرفر.</div>'; return; }
+    window.Cloud.adminUsers().then(function (r) {
+      if (!r || !r.ok) {
+        box.innerHTML = '<div class="lib-empty">' + ((r && r.reason === 'denied') ? 'الحساب ده مش أدمن.' : 'مش عارف أجيب الحسابات دلوقتي.') + '</div>';
+        return;
+      }
+      var list = r.users || [];
+      box.innerHTML = '';
+      if (!list.length) { box.innerHTML = '<div class="lib-empty">مفيش حسابات لسه.</div>'; return; }
+      list.forEach(function (u) {
+        var row = document.createElement('div');
+        row.className = 'admin-row';
+        var top = document.createElement('div');
+        top.className = 'admin-mail';
+        top.textContent = u.email || u.id;
+        var meta = document.createElement('div');
+        meta.className = 'admin-meta';
+        var paid = !!u.active;
+        meta.textContent = (paid ? 'مدفوع' : 'مجاني') + (u.expires_at ? ' · لحد ' + fmtDate(u.expires_at) : '') + ' · ' + (u.used || 0) + ' استخدام';
+        var acts = document.createElement('div');
+        acts.className = 'admin-acts';
+        var b1 = document.createElement('button');
+        b1.type = 'button';
+        b1.className = 'chip';
+        b1.textContent = 'مدفوع ٣٠ يوم';
+        b1.addEventListener('click', function () { setPlan(u, 30, b1); });
+        var b2 = document.createElement('button');
+        b2.type = 'button';
+        b2.className = 'chip';
+        b2.textContent = 'مجاني';
+        b2.addEventListener('click', function () { setPlan(u, 0, b2); });
+        acts.appendChild(b1);
+        acts.appendChild(b2);
+        row.appendChild(top);
+        row.appendChild(meta);
+        row.appendChild(acts);
+        box.appendChild(row);
+      });
+    }).catch(function () {
+      box.innerHTML = '<div class="lib-empty">مفيش اتصال بالسيرفر.</div>';
+    });
+  }
+  function setPlan(u, days, btn) {
+    if (!window.Cloud || !window.Cloud.adminSetPlan) return;
+    if (btn) btn.disabled = true;
+    window.Cloud.adminSetPlan(u.id, days).then(function (r) {
+      if (btn) btn.disabled = false;
+      if (r && r.ok) {
+        toast(days > 0 ? 'اتفعّل مدفوع ٣٠ يوم' : 'اترجّع مجاني');
+        renderAdmin();
+        return;
+      }
+      toast((r && r.reason === 'denied') ? 'الحساب ده مش أدمن' : 'مش عارف أعدّل الخطة دلوقتي');
+    }).catch(function () { if (btn) btn.disabled = false; toast('مفيش اتصال بالسيرفر'); });
+  }
+
   function copyText(val, msg) {
     var done = function () { toast(msg || ('اتنسخ: ' + val)); };
     try {
@@ -1456,66 +1489,19 @@
     }
   }
 
-  var pendingPayCode = '';
-  function payMsg(text, kind) {
-    var m = $('pay-code-msg');
-    if (!m) return;
-    m.textContent = text;
-    m.className = 'pay-msg ' + (kind || '');
-    m.hidden = false;
-  }
-  function clearPayMsg() {
-    var m = $('pay-code-msg');
-    if (m) { m.hidden = true; m.textContent = ''; m.className = 'pay-msg'; }
-  }
-  function activatePayCode() {
-    var inp = $('pay-code-input');
-    var code = ((inp && inp.value) || '').trim().toUpperCase();
-    if (code.replace(/[^A-Z0-9]/g, '').length < 6) { payMsg('اكتب الكود كامل زي ما هو مكتوب', 'bad'); return; }
-    if (!acct.on) {
-      pendingPayCode = code;
-      payMsg('سجّل دخول الأول عشان الكود يتحفظ على حسابك', 'bad');
-      setTimeout(function () { closePay(); openLogin(); }, 900);
-      return;
-    }
-    if (!window.Cloud || !window.Cloud.redeemCode) { payMsg('الحساب مش متفعل على النسخة دي', 'bad'); return; }
-    clearPayMsg();
-    var btn = $('btn-pay-activate');
-    if (btn) btn.disabled = true;
-    window.Cloud.redeemCode(code).then(function (r) {
-      if (btn) btn.disabled = false;
-      if (r && r.ok) {
-        acct.plan = 'paid';
-        pendingPayCode = '';
-        if (inp) inp.value = '';
-        payMsg(r.already ? 'الاشتراك مفعّل على حسابك خلاص ✓' : 'تم التفعيل ✓ — الاشتراك اتفعّل على حسابك', 'ok');
-        renderProjects();
-        toast('تم تفعيل الكود — التوليد التلقائي و PDF نضيف اتفعّلوا');
-        setTimeout(closePay, 1500);
-        return;
-      }
-      var reason = (r && r.reason) || '';
-      if (reason === 'used') payMsg('الكود ده مستخدم قبل كده', 'bad');
-      else if (reason === 'not_found') payMsg('الكود غلط — راجع الحروف والأرقام', 'bad');
-      else if (reason === 'auth') payMsg('سجّل دخول الأول عشان الكود يتحفظ على حسابك', 'bad');
-      else payMsg('مش عارف أفعّل الكود دلوقتي — جرّب تاني', 'bad');
-    }).catch(function () {
-      if (btn) btn.disabled = false;
-      payMsg('مفيش اتصال بالسيرفر — جرّب تاني', 'bad');
-    });
-  }
-
   function prepPayBlock() {
-    clearPayMsg();
-    var inp0 = $('pay-code-input');
-    if (inp0) inp0.value = '';
     var row = $('pay-num-row'), num = $('pay-number');
     if (row && num) {
       if (PAY_NUMBER) { num.textContent = PAY_NUMBER; row.hidden = false; }
       else { row.hidden = true; }
     }
     var wa = $('btn-pay-wa');
-    if (wa) wa.href = 'https://wa.me/' + CONTACT_WA + '?text=' + encodeURIComponent(PAY_MSG);
+    if (wa) {
+      var msg = 'عايز أشترك في ahmod — خطة الشهر بـ٣٠٠ جنيه.';
+      if (acct.on && acct.email) msg += '\nحسابي: ' + acct.email;
+      msg += '\nهبعت التحويل إنستاباي / فودافون كاش.';
+      wa.href = 'https://wa.me/' + CONTACT_WA + '?text=' + encodeURIComponent(msg);
+    }
   }
 
   function copyPhone() {
@@ -5836,18 +5822,15 @@
   $('more-backdrop').addEventListener('click', closeMore);
   $('btn-contact').addEventListener('click', function () { closeMore(); openContact(); });
   $('btn-close-contact').addEventListener('click', closeContact);
+  $('btn-admin').addEventListener('click', openAdmin);
+  $('btn-close-admin').addEventListener('click', closeAdmin);
+  $('admin-backdrop').addEventListener('click', closeAdmin);
   $('contact-backdrop').addEventListener('click', closeContact);
   $('btn-copy-num').addEventListener('click', copyPhone);
   $('btn-copy-pay').addEventListener('click', function () { if (PAY_NUMBER) copyText(PAY_NUMBER, 'اتنسخ رقم الدفع: ' + PAY_NUMBER); });
   $('btn-pay-activate').addEventListener('click', activatePayCode);
-  $('pay-code-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); activatePayCode(); } });
   $('btn-pay-ok').addEventListener('click', closePay);
   $('btn-pay-login').addEventListener('click', function () { closePay(); openLogin(); });
-  $('btn-open-code').addEventListener('click', function () { closeProjects(); openCode(); });
-  $('btn-close-code').addEventListener('click', closeCode);
-  $('code-backdrop').addEventListener('click', closeCode);
-  $('btn-code-apply').addEventListener('click', applyCode);
-  $('code-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyCode(); } });
   $('pay-backdrop').addEventListener('click', closePay);
   $('btn-dialog-save').addEventListener('click', saveRoomDialog);
   $('btn-floor-save').addEventListener('click', saveFloorDialog);

@@ -109,9 +109,17 @@
         return r.data || { ok: false, reason: 'unknown' };
       });
   }
-  function redeemCode(code) {
+  /* الإدارة: قراءة الحسابات وتغيير الخطة — السيرفر بيرفض أي حد مش أدمن */
+  function adminUsers() {
     if (!user) return Promise.resolve({ ok: false, reason: 'auth' });
-    return client.rpc('redeem_code', { p_code: code }).then(function (r) {
+    return client.rpc('admin_users').then(function (r) {
+      if (r.error) throw r.error;
+      return r.data || { ok: false, reason: 'unknown' };
+    });
+  }
+  function adminSetPlan(id, days) {
+    if (!user) return Promise.resolve({ ok: false, reason: 'auth' });
+    return client.rpc('admin_set_plan', { p_user: id, p_days: days }).then(function (r) {
       if (r.error) throw r.error;
       return r.data || { ok: false, reason: 'unknown' };
     });
@@ -147,7 +155,7 @@
     enabled: enabled, init: init, user: currentUser, signUp: signUp, signIn: signIn, signOut: signOut,
     access: access, profile: profile, ensureProfile: ensureProfile,
     listProjects: listProjects, saveProject: saveProject, deleteProject: deleteProject,
-    redeemCode: redeemCode, track: track, createShare: createShare, getShare: getShare,
+    adminUsers: adminUsers, adminSetPlan: adminSetPlan, track: track, createShare: createShare, getShare: getShare,
     providerOn: providerOn, signInWithGoogle: signInWithGoogle, oauthError: oauthError
   };
 })();

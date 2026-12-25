@@ -414,3 +414,11 @@ body.view-mode .stage{border-radius:0;box-shadow:none;border:0}
 .auth-legal{font-size:12px;color:#8a8f88;text-align:center;margin:12px 4px 2px;line-height:1.7}
 .auth-legal a{color:#1f6f4e;font-weight:700}
 a.menu-row{text-decoration:none;color:inherit}
+
+/* ---------- شاشة الإدارة ---------- */
+.admin-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; max-height: 56vh; overflow: auto; }
+.admin-row { border: 1px solid var(--line, #e3e0d8); border-radius: 12px; padding: 10px 12px; background: #fff; }
+.admin-mail { font-weight: 700; font-size: 14px; direction: ltr; text-align: right; word-break: break-all; }
+.admin-meta { color: #6b6f68; font-size: 12.5px; margin: 2px 0 8px; }
+.admin-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-acts .chip { padding: 7px 12px; }

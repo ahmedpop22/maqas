@@ -95,9 +95,8 @@
       <div class="who" id="who"></div>
       <div class="who" id="count"></div>
     </div>
-    <button id="btn-new" class="btn-main" style="margin-bottom:12px">+ كود جديد</button>
     <div class="tools">
-      <input id="q" type="text" placeholder="دوّر على كود أو إيميل" dir="auto">
+      <input id="q" type="text" placeholder="دوّر على إيميل" dir="auto">
     </div>
     <div id="list"></div>
   </section>
@@ -153,57 +152,67 @@
   }
   function render() {
     var q = ($('q').value || '').trim().toLowerCase();
-    var rows = all.filter(function (c) {
+    var rows = all.filter(function (u) {
       if (!q) return true;
-      return (c.code || '').toLowerCase().indexOf(q) >= 0 || (c.email || '').toLowerCase().indexOf(q) >= 0;
+      return ((u.email || '') + ' ' + (u.id || '')).toLowerCase().indexOf(q) >= 0;
     });
     var box = $('list');
     box.innerHTML = '';
-    $('count').textContent = rows.length + ' من ' + all.length + ' كود';
+    $('count').textContent = rows.length + ' حساب';
     if (!rows.length) {
-      var e = document.createElement('div');
-      e.className = 'empty';
-      e.textContent = all.length ? 'مفيش كود بالشكل ده' : 'لسه مفيش أكواد — اضغط «كود جديد»';
-      box.appendChild(e);
+      var em = document.createElement('div');
+      em.className = 'code-item';
+      em.textContent = 'مفيش حسابات.';
+      box.appendChild(em);
       return;
     }
-    rows.forEach(function (c) {
+    rows.forEach(function (u) {
       var item = document.createElement('div');
       item.className = 'code-item';
-      var st = c.status === 'available' ? 'متاح' : (c.status === 'revoked' ? 'موقوف' : 'مستخدم');
       var top = document.createElement('div');
       top.className = 'top';
-      var code = document.createElement('div');
-      code.className = 'code';
-      code.textContent = c.code;
-      var right = document.createElement('div');
-      right.style.display = 'flex';
-      right.style.alignItems = 'center';
-      right.style.gap = '8px';
-      var chip = document.createElement('span');
-      chip.className = 'chip ' + c.status;
-      chip.textContent = st;
-      var cp = document.createElement('button');
-      cp.className = 'btn-mini';
-      cp.textContent = 'نسخ';
-      cp.onclick = function () { copyText(c.code); toast('اتنسخ: ' + c.code); };
-      right.appendChild(chip);
-      right.appendChild(cp);
-      top.appendChild(code);
-      top.appendChild(right);
+      var mail = document.createElement('div');
+      mail.className = 'code';
+      mail.textContent = u.email || u.id;
+      top.appendChild(mail);
       item.appendChild(top);
-      if (c.status !== 'available') {
-        var meta = document.createElement('div');
-        meta.className = 'meta';
-        var bits = [];
-        if (c.used_at) bits.push('اتستخدم: ' + fmtDate(c.used_at));
-        if (c.email) bits.push(c.email);
-        if (c.note && c.note.indexOf('كود اختبار') >= 0) bits.push(c.note);
-        meta.textContent = bits.join(' · ');
-        item.appendChild(meta);
-      }
+      var meta = document.createElement('div');
+      meta.className = 'meta';
+      var bits = [];
+      bits.push(u.active ? 'مدفوع' : 'مجاني');
+      if (u.expires_at) bits.push('لحد ' + fmtDate(u.expires_at));
+      bits.push((u.used || 0) + ' استخدام');
+      meta.textContent = bits.join(' · ');
+      item.appendChild(meta);
+      var acts = document.createElement('div');
+      acts.className = 'top';
+      acts.style.marginTop = '10px';
+      var b1 = document.createElement('button');
+      b1.className = 'btn-main';
+      b1.style.margin = '0';
+      b1.textContent = 'مدفوع ٣٠ يوم';
+      b1.onclick = function () { setPlan(u, 30, b1); };
+      var b2 = document.createElement('button');
+      b2.className = 'btn-main';
+      b2.style.margin = '0';
+      b2.style.background = '#8a8f88';
+      b2.textContent = 'مجاني';
+      b2.onclick = function () { setPlan(u, 0, b2); };
+      acts.appendChild(b1);
+      acts.appendChild(b2);
+      item.appendChild(acts);
       box.appendChild(item);
     });
+  }
+  function setPlan(u, days, btn) {
+    if (btn) btn.disabled = true;
+    sb.rpc('admin_set_plan', { p_user: u.id, p_days: days }).then(function (r) {
+      if (btn) btn.disabled = false;
+      var d = r.data || {};
+      if (r.error || !d.ok) { toast('مش عارف أعدّل الخطة'); return; }
+      toast(days > 0 ? 'اتفعّل مدفوع ٣٠ يوم' : 'اترجّع مجاني');
+      load();
+    }).catch(function () { if (btn) btn.disabled = false; toast('مفيش اتصال بالسيرفر'); });
   }
   function loadStats() {
     return sb.rpc('admin_stats', {}).then(function (r) {
@@ -220,11 +229,11 @@
     }).catch(function () {});
   }
   function load() {
-    return sb.rpc('admin_codes', { p_search: null }).then(function (r) {
-      if (r.error) { showLogin('مش عارف أقرا الأكواد — جرّب تدخل تاني', 'bad'); return false; }
+    return sb.rpc('admin_users').then(function (r) {
+      if (r.error) { showLogin('مش عارف أقرا الحسابات — جرّب تدخل تاني', 'bad'); return false; }
       var d = r.data || {};
       if (!d.ok) { showLogin('الحساب ده مش مصرّح له بالصفحة دي', 'bad'); return false; }
-      all = d.codes || [];
+      all = d.users || [];
       $('login-card').hidden = true;
       $('panel').hidden = false;
       $('btn-out').hidden = false;
@@ -256,21 +265,8 @@
       load();
     }).catch(function () { $('btn-in').disabled = false; showLogin('مفيش اتصال بالسيرفر', 'bad'); });
   }
-  function newCode() {
-    $('btn-new').disabled = true;
-    sb.rpc('admin_new_code', {}).then(function (r) {
-      $('btn-new').disabled = false;
-      var d = r.data || {};
-      if (r.error || !d.ok) { toast('مش عارف أعمل كود جديد'); return; }
-      copyText(d.code);
-      toast('كود جديد اتنسخ: ' + d.code);
-      load();
-    }).catch(function () { $('btn-new').disabled = false; toast('مفيش اتصال بالسيرفر'); });
-  }
-
   $('btn-in').addEventListener('click', signIn);
   $('pass').addEventListener('keydown', function (e) { if (e.key === 'Enter') signIn(); });
-  $('btn-new').addEventListener('click', newCode);
   $('q').addEventListener('input', render);
   $('btn-out').addEventListener('click', function () {
     sb.auth.signOut().then(function () { all = []; showLogin('خرجت', 'ok'); });
