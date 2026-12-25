@@ -1421,15 +1421,21 @@
       box.innerHTML = '';
       if (!list.length) { box.innerHTML = '<div class="lib-empty">مفيش حسابات لسه.</div>'; return; }
       list.forEach(function (u) {
+        var paid = !!u.active;
         var row = document.createElement('div');
-        row.className = 'admin-row';
+        row.className = 'admin-row ' + (paid ? 'paid' : 'free');
         var top = document.createElement('div');
         top.className = 'admin-mail';
         top.textContent = u.email || u.id;
         var meta = document.createElement('div');
         meta.className = 'admin-meta';
-        var paid = !!u.active;
-        meta.textContent = (paid ? 'مدفوع' : 'مجاني') + (u.expires_at ? ' · لحد ' + fmtDate(u.expires_at) : '') + ' · ' + (u.used || 0) + ' استخدام';
+        var badge = document.createElement('span');
+        badge.className = 'admin-badge ' + (paid ? 'paid' : 'free');
+        badge.textContent = paid ? 'مدفوع' : 'مجاني';
+        var rest = document.createElement('span');
+        rest.textContent = (u.expires_at ? ' · لحد ' + fmtDate(u.expires_at) : '') + ' · ' + (u.used || 0) + ' استخدام';
+        meta.appendChild(badge);
+        meta.appendChild(rest);
         var acts = document.createElement('div');
         acts.className = 'admin-acts';
         var b1 = document.createElement('button');
