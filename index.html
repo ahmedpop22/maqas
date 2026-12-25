@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#459937">
 <meta name="description" content="ahmod — ارسم شقة كاملة بمقاساتها، حط العفش القياسي، وطلّع PDF جاهز للطباعة">
 <title>ahmod — تصميم الشقة بالمقاسات</title>
-<meta name="ahmod-build" content="20261225-122556">
+<meta name="ahmod-build" content="20261225-122736">
 <script>
 /* بصمة النسخة: كل نشر بيغيّر الرقم ده، والصفحة بتتأكد إنها أحدث نسخة على السيرفر */
-window.__BUILD__ = '20261225-122556';
+window.__BUILD__ = '20261225-122736';
 (function () {
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
@@ -25,7 +25,7 @@ window.__BUILD__ = '20261225-122556';
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="styles.css?v=20261225-122556">
+<link rel="stylesheet" href="styles.css?v=20261225-122736">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -39,6 +39,7 @@ window.__BUILD__ = '20261225-122556';
 
 <header class="topbar">
   <span class="brand"><img src="logo.png" alt="ahmod"></span>
+  <button class="acct-btn" id="btn-account" type="button">تسجيل الدخول</button>
   <input id="project-name" class="proj-input" type="text" placeholder="اسم المشروع" autocomplete="off" aria-label="اسم المشروع">
   <button class="icon-btn ai-btn" id="btn-gen" aria-label="توليد تصميم تلقائي بالذكاء الاصطناعي">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3l1.7 4.4L17 9.1l-4.3 1.7L11 15.2 9.3 10.8 5 9.1l4.3-1.7z"/><path d="M18 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>
@@ -174,6 +175,22 @@ window.__BUILD__ = '20261225-122556';
   <div class="proj-list" id="proj-list"></div>
   <button class="btn btn-primary btn-block" id="btn-new-project">+ مشروع جديد</button>
   <p class="plan-price" id="plan-price"></p>
+</div>
+
+<!-- حسابي -->
+<div class="sheet-backdrop" id="account-backdrop" hidden></div>
+<div class="sheet" id="account-sheet" hidden>
+  <div class="sheet-handle"></div>
+  <div class="sheet-head">
+    <h3>حسابي</h3>
+    <button class="icon-btn" id="btn-close-account" aria-label="قفل">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <p class="bp-hint" id="acct-email-line" dir="ltr"></p>
+  <p class="plan-note" id="acct-plan-line"></p>
+  <button class="btn btn-outline btn-block" id="btn-acct-projects">مشاريعي</button>
+  <button class="btn btn-ghost btn-block" id="btn-acct-out">خروج من الحساب</button>
 </div>
 
 <!-- تسجيل الدخول -->
@@ -481,8 +498,8 @@ window.__BUILD__ = '20261225-122556';
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="config.js?v=20261225-122556"></script>
-<script src="cloud.js?v=20261225-122556"></script>
-<script src="app.js?v=20261225-122556"></script>
+<script src="config.js?v=20261225-122736"></script>
+<script src="cloud.js?v=20261225-122736"></script>
+<script src="app.js?v=20261225-122736"></script>
 </body>
 </html>

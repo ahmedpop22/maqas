@@ -1123,6 +1123,27 @@
   function acctPro() { return acct.on ? (acct.plan === 'pro' || acct.plan === 'paid') : (metaStore().plan === 'pro'); }
 
   var googleOn = null;
+  function updateAcctBtn() {
+    var b = $('btn-account');
+    if (!b) return;
+    b.textContent = acct.on ? 'حسابي' : 'تسجيل الدخول';
+    b.classList.toggle('on', !!acct.on);
+  }
+  function openAccount() {
+    var e = $('acct-email-line'), p = $('acct-plan-line');
+    if (e) e.textContent = acct.email || '';
+    if (p) {
+      p.textContent = acctPro()
+        ? (acct.on ? 'اشتراكك مفعّل على حسابك.' : 'الاشتراك شغال على الجهاز ده.')
+        : 'الاشتراك مش مفعّل — الخطة المجانية.';
+    }
+    $('account-backdrop').hidden = false;
+    $('account-sheet').hidden = false;
+  }
+  function closeAccount() {
+    $('account-backdrop').hidden = true;
+    $('account-sheet').hidden = true;
+  }
   function openLogin() {
     if (!cloudReady()) { toast('الحساب مش متفعل على النسخة دي'); return; }
     $('auth-error').hidden = true;
@@ -1184,6 +1205,7 @@
         acct.used = (pr && typeof pr.used === 'number') ? pr.used : 0;
         acct.plan = (pr && pr.plan) || 'free';
         acct.admin = !!(pr && pr.admin);
+        updateAcctBtn();
         return cloudPull();
       }).then(function () {
         closeLogin();
@@ -1259,6 +1281,8 @@
       acct.on = false;
       acct.email = '';
       acct.used = 0;
+      acct.admin = false;
+      updateAcctBtn();
       renderProjects();
       toast('خرجت من الحساب — الشغل بقى على الجهاز');
     }).catch(function () {});
@@ -1365,6 +1389,7 @@
         acct.used = (pr && typeof pr.used === 'number') ? pr.used : 0;
         acct.plan = (pr && pr.plan) || 'free';
         acct.admin = !!(pr && pr.admin);
+        updateAcctBtn();
         return cloudPull();
       }).then(function () { renderProjects(); }).catch(function () {});
     }).catch(function () {});
@@ -5825,6 +5850,11 @@
   $('bp-file').addEventListener('change', function () { bpLoadFile(this.files && this.files[0]); });
   $('bp-width').addEventListener('input', function () { if (bp.cells) bpBuildRooms(); });
   $('bp-run').addEventListener('click', bpCreate);
+  $('btn-account').addEventListener('click', function () { if (acct.on) openAccount(); else openLogin(); });
+  $('btn-close-account').addEventListener('click', closeAccount);
+  $('account-backdrop').addEventListener('click', closeAccount);
+  $('btn-acct-out').addEventListener('click', function () { closeAccount(); doSignOut(); });
+  $('btn-acct-projects').addEventListener('click', function () { closeAccount(); openProjects(); });
   $('btn-more').addEventListener('click', openMore);
   $('btn-close-more').addEventListener('click', closeMore);
   $('more-backdrop').addEventListener('click', closeMore);
@@ -6049,6 +6079,8 @@
   ['in-name', 'in-w', 'in-h'].forEach(function (id) {
     $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveRoomDialog(); } });
   });
+
+  updateAcctBtn();
 
   /* ---------------- البداية ---------------- */
   if (qs && qs.get('test') === '1') {
