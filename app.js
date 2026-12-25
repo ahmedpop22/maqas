@@ -5828,7 +5828,6 @@
   $('contact-backdrop').addEventListener('click', closeContact);
   $('btn-copy-num').addEventListener('click', copyPhone);
   $('btn-copy-pay').addEventListener('click', function () { if (PAY_NUMBER) copyText(PAY_NUMBER, 'اتنسخ رقم الدفع: ' + PAY_NUMBER); });
-  $('btn-pay-activate').addEventListener('click', activatePayCode);
   $('btn-pay-ok').addEventListener('click', closePay);
   $('btn-pay-login').addEventListener('click', function () { closePay(); openLogin(); });
   $('pay-backdrop').addEventListener('click', closePay);
