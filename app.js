@@ -1377,6 +1377,8 @@
   function openMore() {
     var ad = $('btn-admin');
     if (ad) ad.hidden = !(acct.on && acct.admin);
+    var bl = $('build-line');
+    if (bl) bl.textContent = 'الإصدار ' + (window.__BUILD__ || '');
     $('more-backdrop').hidden = false; $('more-sheet').hidden = false;
   }
   function closeMore() { $('more-backdrop').hidden = true; $('more-sheet').hidden = true; }

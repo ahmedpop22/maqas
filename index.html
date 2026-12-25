@@ -6,7 +6,26 @@
 <meta name="theme-color" content="#459937">
 <meta name="description" content="ahmod — ارسم شقة كاملة بمقاساتها، حط العفش القياسي، وطلّع PDF جاهز للطباعة">
 <title>ahmod — تصميم الشقة بالمقاسات</title>
-<link rel="stylesheet" href="styles.css">
+<meta name="ahmod-build" content="20261225-1200">
+<script>
+/* بصمة النسخة: كل نشر بيغيّر الرقم ده، والصفحة بتتأكد إنها أحدث نسخة على السيرفر */
+window.__BUILD__ = '20261225-1200';
+(function () {
+  try {
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.build || j.build === window.__BUILD__) return;
+        var u = new URL(location.href);
+        if (u.searchParams.get('v') === j.build) return;
+        u.searchParams.set('v', j.build);
+        location.replace(u.toString());
+      })
+      .catch(function () {});
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="styles.css?v=20261225-1200">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -340,6 +359,7 @@
     <span>استفسار أو اقتراح</span>
     <span class="menu-arrow" aria-hidden="true">‹</span>
   </button>
+  <div class="build-line" id="build-line"></div>
 </div>
 
 <!-- استفسار أو اقتراح -->
@@ -461,8 +481,8 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="config.js"></script>
-<script src="cloud.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=20261225-1200"></script>
+<script src="cloud.js?v=20261225-1200"></script>
+<script src="app.js?v=20261225-1200"></script>
 </body>
 </html>
